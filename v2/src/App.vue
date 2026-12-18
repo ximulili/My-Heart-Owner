@@ -72,7 +72,6 @@ const fields = {
   nick: "昵称",
   note: "备注",
   english: "英文名",
-  calls: "常用称呼",
 };
 const ranges = {
   wait: "等待秒数",

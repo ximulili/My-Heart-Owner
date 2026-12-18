@@ -1,4 +1,4 @@
-import { defaults, type State } from "./model.ts";
+import { defaults, normalizeProfiles, type State } from "./model.ts";
 import { copy, db, type Backup } from "./db.ts";
 function check(ok: unknown, msg = "文件损坏或格式不正确"): asserts ok {
   if (!ok) throw Error(msg);
@@ -116,7 +116,7 @@ export async function preview(raw: string, current: State) {
   let skipped = 0;
   const conflicts: string[] = [];
   if (x._type === "heart-v2" && x.version === 2) {
-    s = x.state;
+    s = normalizeProfiles(x.state);
     messages = list(x.messages);
     assets = list(x.media);
     validate(s);

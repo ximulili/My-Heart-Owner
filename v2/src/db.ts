@@ -1,5 +1,10 @@
 import { openDB, type DBSchema } from "idb";
-import { defaults, type State, type Message } from "./model.ts";
+import {
+  defaults,
+  normalizeProfiles,
+  type State,
+  type Message,
+} from "./model.ts";
 interface Store extends DBSchema {
   messages: { key: number; value: Message };
   media: { key: string; value: string };
@@ -14,7 +19,9 @@ export const db = openDB<Store>("HeartV2", 1, {
 });
 export const copy = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 export async function load() {
-  return (await (await db).get("config", "current")) ?? defaults();
+  return normalizeProfiles(
+    (await (await db).get("config", "current")) ?? defaults(),
+  );
 }
 export async function page(before?: number) {
   const list: Message[] = [];
@@ -50,7 +57,7 @@ export async function backup(): Promise<Backup> {
   return {
     _type: "heart-v2",
     version: 2,
-    state: state ?? defaults(),
+    state: normalizeProfiles(state ?? defaults()),
     messages,
     media: keys.map((k, i) => [k, data[i]]),
   };

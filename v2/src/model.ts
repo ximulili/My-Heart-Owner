@@ -20,17 +20,16 @@ export type Message = {
   ids: string[];
   read: boolean;
 };
-export const profile = (name: string, nick = "", english = "", calls = "") => ({
+export const profile = (name: string, nick = "", english = "") => ({
   name,
   nick,
   english,
-  calls,
   note: "",
   avatar: "",
 });
 export const defaults = () => ({
-  me: profile("我", "", "", "搭档、宝宝、女朋友"),
-  other: profile("白厄", "小白", "Phainon", "小白、宝宝"),
+  me: profile("我"),
+  other: profile("白厄", "小白", "Phainon"),
   mode: "独立",
   sep: " ",
   wait: [0.6, 1.8],
@@ -101,4 +100,12 @@ export function draw(cards: Card[], s: State, manual = false) {
 export function attachment(s: State) {
   const a = s.stickers.other;
   return a.length && roll(100) < s.chance ? a[roll(a.length)] : "";
+}
+
+// Only normalize detached records read from storage or a backup.
+export function normalizeProfiles(state: State) {
+  for (const person of [state.me, state.other]) {
+    if (person && "calls" in person) delete person.calls;
+  }
+  return state;
 }

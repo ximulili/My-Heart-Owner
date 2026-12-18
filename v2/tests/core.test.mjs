@@ -90,3 +90,25 @@ test("非空库拒绝覆盖恢复，损坏数据不会写入", async () => {
   );
   assert.deepEqual(await backup(), before);
 });
+
+test("双方资料兼容旧版称呼字段，读取和导出只保留现有字段", async () => {
+  const original = await backup();
+  const legacy = structuredClone(original);
+  for (const side of ["me", "other"]) {
+    assert.deepEqual(Object.keys(defaults()[side]).sort(), [
+      "avatar",
+      "english",
+      "name",
+      "nick",
+      "note",
+    ]);
+    legacy.state[side].calls = "旧称呼";
+  }
+  assert.deepEqual(
+    (await preview(JSON.stringify(legacy), defaults())).s,
+    original.state,
+  );
+  await (await db).put("config", legacy.state, "current");
+  assert.deepEqual(await load(), original.state);
+  assert.deepEqual(await backup(), original);
+});
