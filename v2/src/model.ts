@@ -1,3 +1,4 @@
+import type { Log } from "./phone.ts";
 import type { Preferences } from "./questions.ts";
 export type Group = {
   id: string;
@@ -14,6 +15,10 @@ export type Card = {
 export type Side = "me" | "other";
 export type Message = {
   seq: number;
+  audioId?: string;
+  seconds?: number;
+  played?: boolean;
+  call?: Log;
   eventId?: string;
   kind?: string;
   questionId?: string;

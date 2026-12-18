@@ -1,3 +1,5 @@
+import { eligible, studio } from "./sound";
+import { randomItem, chance as hit } from "./pulse";
 import { writeMessage } from "./events";
 import type { Entry } from "./questions.ts";
 import { ref, computed, nextTick, type Ref } from "vue";
@@ -72,8 +74,17 @@ export function chat(s: Ref<State>, feed: Ref<HTMLElement | undefined>) {
     if (!away.value) notice.value = false;
     if (e.scrollTop < 45) void older();
   }
-  function add(side: Side, text: string, ids: string[], media = "") {
+  function add(
+    side: Side,
+    text: string,
+    ids: string[],
+    media = "",
+    voice?: { id: string; seconds: number },
+  ) {
     const m = {
+      ...(voice
+        ? { audioId: voice.id, seconds: voice.seconds, played: side === "me" }
+        : {}),
       side,
       text,
       ids,
@@ -137,8 +148,10 @@ export function chat(s: Ref<State>, feed: Ref<HTMLElement | undefined>) {
     media = "",
     manual = false,
     triggeredWait?: number[],
+    voice?: { id: string; seconds: number },
   ) {
-    const own = manual || triggeredWait ? null : add("me", text, [], media);
+    const own =
+      manual || triggeredWait ? null : add("me", text, [], media, voice);
     const saved = own ? persist(own, true) : Promise.resolve();
     // Freeze the round's controls so an unfinished edit cannot invalidate queued timers.
     const {
@@ -173,7 +186,11 @@ export function chat(s: Ref<State>, feed: Ref<HTMLElement | undefined>) {
           await persist(own, false);
           if (!cfg.auto) return;
         }
-        if (!cards.value.length) {
+        const available = manual ? [] : eligible("聊天");
+        if (
+          !cards.value.length &&
+          (!available.length || !studio.value.chatChance)
+        ) {
           empty.value = true;
           return;
         }
@@ -182,6 +199,16 @@ export function chat(s: Ref<State>, feed: Ref<HTMLElement | undefined>) {
         for (let i = 0; i < n; i++) {
           if (!manual)
             await delay(range(i ? cfg.gap : (triggeredWait ?? cfg.wait), 1000));
+          if (!manual && hit(studio.value.chatChance)) {
+            const options = eligible("聊天");
+            if (options.length) {
+              await persist(
+                add("other", "[语音]", [], "", randomItem(options)),
+                true,
+              );
+              continue;
+            }
+          }
           const result = draw(cards.value, cfg, manual);
           if (!result) {
             empty.value = true;

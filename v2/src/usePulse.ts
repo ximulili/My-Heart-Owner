@@ -1,3 +1,4 @@
+import { phoneDue } from "./phone";
 import { ref, shallowRef, watch, computed, nextTick, type Ref } from "vue";
 import { subscribe, runEvents, markRead } from "./events";
 import { deadline, quiet, modes, settings, ledger } from "./pulse";
@@ -31,7 +32,7 @@ export function usePulse(
   away: Ref<boolean>,
 ) {
   const plan = shallowRef(settings()),
-    clock = shallowRef(ledger()),
+    clock = shallowRef<import("./pulse").Clock>(ledger()),
     expanded = ref(false),
     alerts = ref<Message[]>([]),
     error = ref(""),
@@ -74,7 +75,7 @@ export function usePulse(
   function arm() {
     window.clearTimeout(timer);
     if (!visible.value) return;
-    const due = deadline(clock.value);
+    const due = Math.min(deadline(clock.value), phoneDue(clock.value.dial));
     if (Number.isFinite(due))
       timer = window.setTimeout(
         () => runEvents("tick").catch(report),

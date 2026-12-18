@@ -39,6 +39,13 @@ import Notifications from "./Notifications.vue";
 import { usePulse } from "./usePulse";
 import { Bell, Moon, Radio, CloudSun, ChevronDown } from "@lucide/vue";
 import "./pulse.css";
+import { Phone, Mic, Keyboard, AudioLines } from "@lucide/vue";
+import { studio, loadStudio, soundError, storeStudio } from "./sound";
+import { runEvents } from "./events";
+import PhoneBook from "./PhoneBook.vue";
+import Recorder from "./Recorder.vue";
+import Call from "./Call.vue";
+import "./phone.css";
 import Bubble from "./Bubble.vue";
 import Media from "./Media.vue";
 import Library from "./Library.vue";
@@ -139,6 +146,9 @@ const screen = ref(0),
   ready = ref(false),
   error = ref(""),
   saving = ref(false);
+const phonePage = ref(""),
+  voiceMode = ref(false),
+  dialing = ref(false);
 const pulsePage = ref("");
 const pulseMenu = ["主动互动", "站内通知", "勿扰模式", "双方状态"];
 const pulseIcons = [Radio, Bell, Moon, CloudSun];
@@ -153,12 +163,43 @@ const {
   activity,
 } = usePulse(
   ready,
-  computed(() => !screen.value && !hub.value?.page && !pulsePage.value),
+  computed(
+    () =>
+      !screen.value && !phonePage.value && !hub.value?.page && !pulsePage.value,
+  ),
   incoming,
   bottom,
   away,
 );
+const session = computed(() => clock.value.dial?.current);
+watch(
+  () => session.value?.id,
+  (id) => {
+    if (id) voiceMode.value = false;
+  },
+);
+async function dial(style: string, incoming = false) {
+  if (session.value || dialing.value) {
+    soundError.value = "已有通话进行中";
+    return;
+  }
+  dialing.value = true;
+  try {
+    if (!(await (await db).count("studio"))) await storeStudio(studio.value);
+    await runEvents("phone", undefined, undefined, {
+      action: incoming ? "test" : "call",
+      style,
+    });
+    if (!session.value) soundError.value = "勿扰模式已暂停来电";
+    else if (!incoming) phonePage.value = "";
+  } catch (e) {
+    soundError.value = String(e);
+  } finally {
+    dialing.value = false;
+  }
+}
 function openChat() {
+  phonePage.value = "";
   alerts.value = [];
   pulsePage.value = "";
   hub.value?.close();
@@ -209,6 +250,7 @@ async function init() {
     s.value = await load();
     s.value.draft = localStorage.getItem("HeartV2.draft") ?? s.value.draft;
     await older();
+    await loadStudio();
     ready.value = true;
     if (s.value.font)
       await setFont((await (await db).get("media", s.value.font))!);
@@ -251,6 +293,7 @@ watch(
   },
 );
 function go(n: number, k?: Side) {
+  voiceMode.value = false;
   if (n) hub.value?.close();
   expanded.value = false;
   panel.value = false;
@@ -411,10 +454,21 @@ function deleteSticker(i: number) {
           :aria-expanded="showStatus"
           @click="showStatus = !showStatus"
         >
-          <ChevronDown
+          <span class="status-hint">状态</span
+          ><ChevronDown
             class="strip-chevron"
             :style="{ transform: showStatus ? 'rotate(180deg)' : '' }"
           />
+        </button>
+        <button
+          aria-label="电话"
+          :disabled="!ready"
+          @click="
+            phonePage = '电话';
+            voiceMode = false;
+          "
+        >
+          <Phone :size="21" />
         </button>
         <button aria-label="设置" :disabled="!ready" @click="go(1)">
           <Settings2 />
@@ -456,6 +510,7 @@ function deleteSticker(i: number) {
           <div v-if="m.system" class="q-system">{{ m.text }}</div>
           <Bubble
             v-else
+            @dial="dial"
             @record="hub?.record($event)"
             :m="m"
             :avatar="s[m.side].avatar"
@@ -470,7 +525,17 @@ function deleteSticker(i: number) {
         没有可用字卡，检查分组或导入 <ChevronRight />
       </button>
       <div id="answer-area"></div>
-      <footer v-show="!hub?.inline">
+      <footer v-show="!hub?.inline" :class="{ speaking: voiceMode }">
+        <button
+          aria-label="语音输入"
+          :disabled="!!session"
+          @click="
+            voiceMode = !voiceMode;
+            panel = expanded = false;
+          "
+        >
+          <Keyboard v-if="voiceMode" /><Mic v-else />
+        </button>
         <button
           aria-label="表情"
           @click="
@@ -482,7 +547,15 @@ function deleteSticker(i: number) {
         >
           <Smile />
         </button>
+        <Recorder
+          v-if="voiceMode"
+          @send="
+            (id, seconds) =>
+              send('[语音]', '', false, undefined, { id, seconds })
+          "
+        />
         <textarea
+          v-else
           ref="input"
           rows="1"
           v-model="s.draft"
@@ -573,6 +646,14 @@ function deleteSticker(i: number) {
               </button>
             </section>
           </template>
+          <h4>声音与通话</h4>
+          <section>
+            <button @click="phonePage = '电话'">
+              <Phone class="badge" />电话<ChevronRight /></button
+            ><button @click="phonePage = '声音收藏馆'">
+              <AudioLines class="badge" />声音收藏馆<ChevronRight />
+            </button>
+          </section>
           <h4>主动与状态</h4>
           <section>
             <button v-for="(title, i) in pulseMenu" @click="pulsePage = title">
@@ -792,6 +873,29 @@ function deleteSticker(i: number) {
       @click="pulseError = ''"
     >
       {{ pulseError }}
+    </button>
+    <PhoneBook
+      v-if="phonePage"
+      :title="phonePage"
+      :name="name('other')"
+      :avatar="s.other.avatar"
+      @exit="phonePage = ''"
+      @dial="dial"
+    />
+    <Call
+      v-if="session"
+      :key="session.id"
+      :a="session"
+      :s="s"
+      :name="name('other')"
+    />
+    <button
+      v-if="soundError"
+      style="z-index: 70"
+      class="error"
+      @click="soundError = ''"
+    >
+      {{ soundError }}
     </button>
   </main>
 </template>

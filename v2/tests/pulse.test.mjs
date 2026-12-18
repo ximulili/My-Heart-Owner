@@ -198,3 +198,12 @@ test("不补发时跳过过期事件，后续时段正常工作", () => {
   assert.equal(step(120, false, true).length, 0);
   assert.equal(step(121).length, 1);
 });
+test("手动测试不改变正式调度、额度、未回复计数或素材冷却", () => {
+  const { p, c, step } = setup();
+  p.actions[0].cool = 60;
+  const before = structuredClone(c);
+  const [sample] = step(0, true);
+  track(c, { eventId: sample.id, ts: now, side: "other" });
+  assert.deepEqual(c, { ...before, unread: 1 });
+  assert.equal(step(1).length, 1);
+});

@@ -1,3 +1,7 @@
+import { phoneStep, callMessage, dialDefaults, type Command } from "./phone";
+import { uid } from "./model";
+
+export const owner = uid();
 import { db, copy } from "./db";
 import { defaults, type Message } from "./model";
 import type { Entry } from "./questions";
@@ -30,7 +34,7 @@ function publish(change: Change) {
 const key = "current";
 async function writer() {
   const tx = (await db).transaction(
-    ["clock", "rules", "messages", "qa", "config", "chime"],
+    ["clock", "rules", "messages", "qa", "config", "chime", "studio"],
     "readwrite",
   );
   const clock = tx.objectStore("clock"),
@@ -41,7 +45,7 @@ async function writer() {
     clock.get(key),
     messages.openKeyCursor(null, "prev"),
   ]);
-  const c = stored ?? ledger();
+  const c: Clock = stored ?? ledger();
   let seq = tail?.key ?? 0;
   const batch: Message[] = [];
   async function insert(m: Message, e?: Entry) {
@@ -95,9 +99,10 @@ export async function markRead() {
   publish({ clock: c, messages: [] });
 }
 export async function runEvents(
-  mode: "start" | "tick" | "manual" | "refresh" | "save",
+  mode: "phone" | "start" | "tick" | "manual" | "refresh" | "save",
   plan?: Plan,
   tone?: string,
+  command?: Command,
 ) {
   if (plan) validatePlan(plan);
   const w = await writer();
@@ -121,6 +126,20 @@ export async function runEvents(
       else await audio.delete(key);
     }
   }
+  const studio = await tx.objectStore("studio").get(key);
+  if (studio && (c.dial || command || studio.rules.some((r) => r.enabled))) {
+    const dial = (c.dial ??= dialDefaults());
+    const logs = phoneStep(
+      dial,
+      studio,
+      p,
+      now,
+      owner,
+      command,
+      mode === "start" || document.hidden,
+    );
+    for (const log of logs) await w.insert(callMessage(log));
+  }
   prepare(p, c, now, old);
   if (mode === "refresh") refreshStatus(p, c);
   if (
@@ -135,15 +154,20 @@ export async function runEvents(
     now,
     mode === "manual",
     mode === "start",
+    studio,
   );
   for (const part of output) {
+    const voice = part.voice;
     await w.insert(
       {
         side: "other",
         seq: 0,
         ts: part.due,
-        text: part.text,
-        ids: part.ids,
+        text: voice ? "[语音]" : part.text,
+        audioId: voice?.id,
+        seconds: voice?.seconds,
+        played: voice ? false : undefined,
+        ids: voice ? [] : part.ids,
         read: true,
         media: part.media,
         system: part.system,

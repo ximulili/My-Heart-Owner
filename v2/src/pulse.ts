@@ -82,6 +82,7 @@ export function settings() {
 export type Plan = ReturnType<typeof settings>;
 export type Rule = Plan["triggers"][number];
 export type Part = {
+  voice?: { id: string; seconds: number };
   id: string;
   due: number;
   text: string;
@@ -110,7 +111,9 @@ export const ledger = () => ({
   status: [] as Word[],
   presence: "",
 });
-export type Clock = ReturnType<typeof ledger>;
+export type Clock = ReturnType<typeof ledger> & {
+  dial?: import("./phone.ts").Dial;
+};
 export type Snapshot = { plan?: Plan; clock?: Clock; tone?: string };
 export function migrate(p: Plan, s: State) {
   const b = p.bar;
@@ -203,6 +206,10 @@ export function prepare(p: Plan, c: Clock, now: number, old?: Plan) {
     c.statusAt = now + range(p.bar.interval, minute);
 }
 export function track(c: Clock, m: Message, p?: Plan) {
+  if (m.eventId?.startsWith("test:")) {
+    c.unread++;
+    return;
+  }
   c.lastInteraction = Math.max(c.lastInteraction, m.ts);
   if (m.side === "me") {
     c.streak = 0;
@@ -312,6 +319,7 @@ export function advance(
   now: number,
   manual = false,
   recover = false,
+  studio?: import("./phone.ts").Studio,
 ) {
   const output: Part[] = [];
   let result = "没有符合条件的素材，或概率、冷却限制了本次互动";
@@ -323,7 +331,10 @@ export function advance(
   const paused = quiet(p, now) === modes[2];
   function attempt(i: number, t: number, max: number) {
     const r = p.triggers[i],
-      d = c.schedules[i];
+      d =
+        i === 4
+          ? { ...c.schedules[i], count: 0, last: 0, next: 0 }
+          : c.schedules[i];
     const id = i === 4 ? uid() : d.id;
     if (i !== 4) arm(p, c, i, t);
     const day = new Date(t).toDateString();
@@ -338,20 +349,56 @@ export function advance(
       !inside(t, r) ||
       max < 1 ||
       !chance(r.chance) ||
-      d.count >= r.limit ||
+      (i !== 4 && d.count >= r.limit) ||
       (r.cool && d.last && t - d.last < r.cool * minute)
     )
       return;
     if (i === 4 && d.next > t) return;
     if (i !== 4 && c.streak >= (p.follow ? p.streak : 1)) return;
     if (i === 1 && t - c.lastUser < r.interval[0] * minute) return;
-    const batch = generate(p, c, s, t, id, max);
+    // Tests share the configured materials, never the live cooldown ledger.
+    const voices =
+      studio?.clips.filter((v) => v.enabled && v.uses.includes("主动消息")) ??
+      [];
+    const key = i === 4 ? "test:" + id : id;
+    let batch: Part[];
+    if (voices.length && studio && chance(studio.activeChance)) {
+      const { id, seconds } = randomItem(voices);
+      batch = [
+        {
+          kind: "语音",
+          text: "[语音]",
+          id: key,
+          voice: { id, seconds },
+          due: t,
+          media: "",
+          ids: [],
+          system: false,
+        },
+      ];
+    } else
+      batch = generate(
+        p,
+        i === 4 ? { ...c, lastKinds: kinds.map(() => 0) } : c,
+        s,
+        t,
+        key,
+        max,
+      );
+    if (i === 4) {
+      if (batch.length) {
+        c.queue.push(...batch);
+        c.queue.sort((a, b) => a.due - b.due);
+        result = "已发送";
+      }
+      return;
+    }
     if (!batch.length) return;
     d.count++;
     d.last = t;
     c.streak++;
     c.lastId = id;
-    if (i === 4) arm(p, c, i, t);
+
     c.queue.push(...batch);
     c.queue.sort((a, b) => a.due - b.due);
     result = "已发送";

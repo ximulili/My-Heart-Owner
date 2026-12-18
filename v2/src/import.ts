@@ -1,3 +1,4 @@
+import { decode, type Restore } from "./blobs.ts";
 import { validateSnapshot, type Snapshot } from "./pulse.ts";
 import { checkEntries, checkPrefs, type Entry } from "./questions.ts";
 import { defaults, normalizeProfiles, type State } from "./model.ts";
@@ -117,6 +118,7 @@ export async function preview(raw: string, current: State) {
     assets: Backup["media"] = [],
     messages: Backup["messages"] | undefined;
   let pulse: Snapshot | undefined;
+  let archive: Restore | undefined;
   let skipped = 0;
   let entries: Entry[] = [];
   const conflicts: string[] = [];
@@ -125,6 +127,7 @@ export async function preview(raw: string, current: State) {
     entries = "entries" in x ? list(x.entries) : [];
     checkEntries(entries);
     messages = list(x.messages);
+    archive = await decode(x.archive, messages);
     assets = list(x.media);
     validate(s);
     const keys = new Set<string>();
@@ -241,6 +244,7 @@ export async function preview(raw: string, current: State) {
     messages,
     entries,
     pulse,
+    archive,
     skipped,
     conflicts,
     duplicates: s.cards.length - new Set(s.cards.map((c) => c.text)).size,

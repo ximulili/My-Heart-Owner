@@ -1,9 +1,18 @@
 <script setup lang="ts">
-import { CheckCheck } from "@lucide/vue";
+import { play, playing } from "./sound";
+import { db, copy } from "./db";
+import { Phone, Video, Play, Pause, CheckCheck } from "@lucide/vue";
 import Media from "./Media.vue";
 import type { Message } from "./model";
-defineProps<{ m: Message; avatar: string }>();
-defineEmits<{ profile: []; record: [string] }>();
+const props = defineProps<{ m: Message; avatar: string }>();
+defineEmits<{ profile: []; record: [string]; dial: [string] }>();
+async function listen() {
+  const m = props.m;
+  if ((await play(m.audioId!, "message" + m.seq)) && !m.played) {
+    m.played = true;
+    await (await db).put("messages", copy(m));
+  }
+}
 </script>
 <template>
   <article :class="m.side">
@@ -11,7 +20,20 @@ defineEmits<{ profile: []; record: [string] }>();
       <Media class="avatar" :id="avatar" :side="m.side" />
     </button>
     <div class="body">
-      <Media v-if="m.media" class="sticker" :id="m.media" />
+      <button
+        v-if="m.call"
+        class="bubble voice-bubble"
+        @click="$emit('dial', m.call.style)"
+      >
+        <Video v-if="m.call.style === '视频通话'" /><Phone v-else />{{ m.text }}
+      </button>
+      <button v-else-if="m.audioId" class="bubble voice-bubble" @click="listen">
+        <Pause v-if="playing === 'message' + m.seq" /><Play v-else /><span
+          class="tiny-wave"
+        ></span
+        >{{ m.seconds }}″<i v-if="!m.played" aria-label="未播放"></i>
+      </button>
+      <Media v-else-if="m.media" class="sticker" :id="m.media" />
       <div v-else class="bubble">{{ m.text }}</div>
       <button
         v-if="m.questionId && m.prompt"
