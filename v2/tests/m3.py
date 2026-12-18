@@ -135,4 +135,13 @@ with sync_playwright() as w:
   btn('麦克风');wait('text=麦克风不可用，可继续模拟通话');end()
   assert p.evaluate('requests')==2
  print('denied permission and unavailable camera fallback OK')
+ new('deny')
+ btn('语音输入')
+ l('.hold').hover()
+ p.mouse.down()
+ wait('text=/麦克风权限已被拒绝|浏览器或系统未授予麦克风权限/')
+ p.mouse.up()
+ assert p.evaluate('requests')==1
+ print('chat recording permission denial diagnosis OK')
+
  assert not errors,errors

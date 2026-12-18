@@ -359,3 +359,72 @@ footer.speaking > button:is(.send, .sun) {
 .q-screen .q-grid .lucide {
   width: 52px;
 }
+
+.audio-search {
+  border: 1px solid #ebded8;
+  transition:
+    border-color 160ms,
+    box-shadow 160ms;
+}
+.audio-search:focus-within {
+  border-color: var(--rose);
+  box-shadow: 0 0 0 3px #f5dce4;
+}
+.audio-search input:focus {
+  outline: none;
+}
+.audio-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0;
+  padding: 13px;
+  border-radius: 16px;
+  background: var(--phone-paper);
+}
+.audio-empty-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #f8e4e9;
+  color: var(--rose);
+}
+.call.video .poster {
+  object-position: center;
+}
+.call.video .wide > * {
+  object-fit: contain;
+  object-position: center;
+}
+.call.video .wide > svg {
+  width: min(44vw, 32vh, 220px);
+  height: auto;
+  margin: auto;
+  position: absolute;
+  inset: 0;
+  border-radius: 28%;
+}
+.call.video .pip {
+  width: min(var(--pip), 30vw, 24dvh);
+  border-radius: 16px;
+  border: 1px solid #ffffff58;
+  box-shadow: 0 6px 24px #21172255;
+}
+.call.video .pip > * {
+  object-fit: contain;
+  object-position: center;
+}
+.call.video :is(.device-row, .call-buttons) {
+  justify-content: center;
+  gap: clamp(6px, 3vw, 24px);
+  margin-top: clamp(10px, 3dvh, 24px);
+}
+.call.video .device-row {
+  flex-wrap: wrap;
+}
+.call.video .pip {
+  right: max(12px, env(safe-area-inset-right));
+  top: max(76px, calc(env(safe-area-inset-top) + 60px));
+}

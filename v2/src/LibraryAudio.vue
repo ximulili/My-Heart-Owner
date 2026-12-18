@@ -122,7 +122,7 @@ onBeforeUnmount(silence);
         }}<input hidden type="file" multiple accept="audio/*" @change="upload"
       /></label>
     </div>
-    <label class="search"
+    <label class="search audio-search"
       ><Search /><input placeholder="搜索名称、分类或关联文字" v-model="query"
     /></label>
     <nav>
@@ -136,7 +136,19 @@ onBeforeUnmount(silence);
         {{ g }}
       </button>
     </nav>
-    <h4 v-if="!list.length">暂无素材，可批量导入本地音频</h4>
+    <div v-if="!list.length" class="audio-empty">
+      <span class="audio-empty-icon"><Play :size="17" /></span>
+      <div>
+        <div>
+          {{ studio.clips.length ? "没有匹配的音频" : "收藏你喜欢的声音" }}
+        </div>
+        <small>{{
+          studio.clips.length
+            ? "试试其他关键词或分类"
+            : "点「导入」选择本地音频，可一次选择多首。"
+        }}</small>
+      </div>
+    </div>
     <section class="sound-row" v-for="c in list" :key="c.id">
       <button aria-label="播放素材" @click="play(c.id)">
         <Pause v-if="playing === c.id" /><Play v-else />

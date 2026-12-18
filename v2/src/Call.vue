@@ -54,16 +54,19 @@ let stopped = false,
   cycle = 0,
   cameraKey = 0,
   micKey = 0;
-const pos = ref({
-    left: Math.max(0, innerWidth - p.value.small - 16),
-    top: 105,
-  }),
+const pos = ref<{ left: number; top: number }>(),
   float = ref({ left: Math.max(0, innerWidth - 214), top: 80 });
 function drag(e: PointerEvent, floating = false) {
   const element = e.currentTarget as HTMLElement;
   const target = floating ? float : pos;
-  const x = e.clientX - target.value.left,
-    y = e.clientY - target.value.top;
+  const bounds = element.parentElement!.getBoundingClientRect();
+  const rect = element.getBoundingClientRect();
+  const x = floating
+    ? e.clientX - float.value.left
+    : e.clientX - rect.left + bounds.left;
+  const y = floating
+    ? e.clientY - float.value.top
+    : e.clientY - rect.top + bounds.top;
   element.setPointerCapture(e.pointerId);
   element.onpointermove = (m) => {
     target.value = {
@@ -265,7 +268,9 @@ onBeforeUnmount(() => {
         :key="String(mine)"
         :class="mine !== swap ? 'pip' : 'wide'"
         :style="
-          mine !== swap ? { left: pos.left + 'px', top: pos.top + 'px' } : {}
+          mine !== swap && pos
+            ? { left: pos.left + 'px', top: pos.top + 'px', right: 'auto' }
+            : {}
         "
         @pointerdown="mine !== swap && drag($event)"
         @dblclick="swap = !swap"

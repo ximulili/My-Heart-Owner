@@ -2,6 +2,11 @@
 import { ref, onBeforeUnmount } from "vue";
 import { Mic, Play, Pause, Trash2, Send } from "@lucide/vue";
 import { studio, play, playing, silence, recordFile } from "./sound";
+import {
+  microphoneContext,
+  microphoneHint,
+  microphoneFailure,
+} from "./microphone";
 const emit = defineEmits<{ send: [id: string, seconds: number] }>();
 let stream: MediaStream | undefined,
   rec: MediaRecorder | undefined,
@@ -42,6 +47,12 @@ function move(e: PointerEvent) {
 }
 async function begin(e: PointerEvent) {
   if (phase.value || preview.value || !e.isPrimary || e.button !== 0) return;
+  const context = microphoneContext();
+  const unavailable = microphoneHint(context);
+  if (unavailable) {
+    error.value = unavailable;
+    return;
+  }
   const button = e.currentTarget as HTMLElement;
   button.setPointerCapture(e.pointerId);
   error.value = "";
@@ -94,11 +105,12 @@ async function begin(e: PointerEvent) {
     phase.value = "录音中";
     sample();
     timer = window.setTimeout(() => stop(), studio.value.max * 1000);
-  } catch {
+  } catch (cause) {
     if (gen === token) {
       phase.value = "";
       release();
-      error.value = "无法使用麦克风，请检查设备、权限或安全连接";
+      const hint = await microphoneFailure(cause, context);
+      if (gen === token) error.value = hint;
     }
   }
 }
