@@ -1,3 +1,4 @@
+import type { Preferences } from "./questions.ts";
 export type Group = {
   id: string;
   name: string;
@@ -13,6 +14,9 @@ export type Card = {
 export type Side = "me" | "other";
 export type Message = {
   seq: number;
+  questionId?: string;
+  system?: boolean;
+  prompt?: boolean;
   ts: number;
   side: Side;
   text: string;
@@ -50,7 +54,7 @@ export const defaults = () => ({
   stickers: { me: [] as string[], other: [] as string[] },
   extras: {} as Record<string, unknown>,
 });
-export type State = ReturnType<typeof defaults>;
+export type State = ReturnType<typeof defaults> & { questions?: Preferences };
 export const uid = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
     n.toString(16).padStart(2, "0"),

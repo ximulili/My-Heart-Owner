@@ -21,6 +21,18 @@ import { defaults, uid, type Side } from "./model";
 import { db, load, save } from "./db";
 import { validate } from "./import";
 import { chat } from "./chat";
+import Hub from "./Hub.vue";
+import { kinds } from "./questions";
+import {
+  CircleHelp,
+  ListChecks,
+  Layers2,
+  MessageCircleQuestion,
+  Pointer,
+  Hand,
+  BookHeart,
+  Zap,
+} from "@lucide/vue";
 import Bubble from "./Bubble.vue";
 import Media from "./Media.vue";
 import Library from "./Library.vue";
@@ -42,7 +54,66 @@ const {
   retry,
   busy,
   away,
+  event,
+  reply,
 } = chat(s, feed);
+const hub = ref<InstanceType<typeof Hub>>();
+const expanded = ref(false);
+watch(
+  () => hub.value?.inline,
+  () => {
+    if (!away.value) nextTick(bottom);
+  },
+);
+const tools = [...kinds, "戳一戳", "互动"];
+const icons = [
+  ListChecks,
+  CircleHelp,
+  Layers2,
+  MessageCircleQuestion,
+  Pointer,
+  Hand,
+];
+const extraMenu = [
+  "提问设置",
+  "反向提问库",
+  "问答记录",
+  "互动管理",
+  "快捷互动设置",
+];
+const menuIcons = [CircleHelp, MessageCircleQuestion, BookHeart, Hand, Zap];
+let avatarTimer = 0,
+  lastTap = 0;
+function tap(k: Side) {
+  if (k === "me") {
+    go(2, k);
+    return;
+  }
+  const now = Date.now();
+  if (now - lastTap < 310) {
+    clearTimeout(avatarTimer);
+    lastTap = 0;
+    hub.value?.quick();
+    return;
+  }
+  lastTap = now;
+  avatarTimer = window.setTimeout(() => {
+    lastTap = 0;
+    go(2, k);
+  }, 310);
+}
+function tool(title: string) {
+  expanded.value = false;
+  if (title === "戳一戳") hub.value?.poke();
+  else hub.value?.open(title);
+}
+function expand() {
+  panel.value = false;
+  expanded.value = !expanded.value;
+  input.value?.blur();
+  if (!away.value) nextTick(bottom);
+}
+
 const pages = [
   "聊天",
   "设置",
@@ -147,6 +218,8 @@ watch(
   },
 );
 function go(n: number, k?: Side) {
+  if (n) hub.value?.close();
+  expanded.value = false;
   panel.value = false;
   empty.value = false;
   if (k) side.value = k;
@@ -277,10 +350,15 @@ function deleteSticker(i: number) {
   >
     <div v-show="!screen" class="chat">
       <header>
-        <button aria-label="返回" @click="panel ? (panel = false) : go(1)">
+        <button
+          aria-label="返回"
+          @click="
+            expanded ? (expanded = false) : panel ? (panel = false) : go(1)
+          "
+        >
           <ChevronLeft />
         </button>
-        <button class="identity" :disabled="!ready" @click="go(2, 'other')">
+        <button class="identity" :disabled="!ready" @click="tap('other')">
           <Media class="avatar" :id="s.other.avatar" side="other" />
           <div>
             {{ name("other")
@@ -291,10 +369,20 @@ function deleteSticker(i: number) {
           <Settings2 />
         </button>
       </header>
-      <div class="feed" ref="feed" @scroll="scroll" @click="panel = false">
+      <div
+        class="feed"
+        ref="feed"
+        @scroll="scroll"
+        @click="expanded = panel = false"
+      >
         <button class="older" v-if="more" @click="older">更早的消息</button>
         <div v-if="!rows.length && ready" class="welcome">
-          <Media class="avatar" :id="s.other.avatar" side="other" />
+          <Media
+            class="avatar"
+            :id="s.other.avatar"
+            side="other"
+            @click="tap('other')"
+          />
           <h2>{{ name("other") }}</h2>
           <small>{{ s.other.english }}</small>
           <button v-if="!s.cards.length" class="primary" @click="go(3)">
@@ -305,7 +393,14 @@ function deleteSticker(i: number) {
           <div class="stamp" v-if="!i || m.ts - rows[i - 1].ts > 300000">
             {{ day(m.ts) }}　{{ time(m.ts) }}
           </div>
-          <Bubble :m="m" :avatar="s[m.side].avatar" @profile="go(2, m.side)" />
+          <div v-if="m.system" class="q-system">{{ m.text }}</div>
+          <Bubble
+            v-else
+            @record="hub?.record($event)"
+            :m="m"
+            :avatar="s[m.side].avatar"
+            @profile="tap(m.side)"
+          />
         </template>
       </div>
       <button v-if="notice" class="notice" @click="bottom">
@@ -314,10 +409,12 @@ function deleteSticker(i: number) {
       <button v-if="empty" @click="go(7)">
         没有可用字卡，检查分组或导入 <ChevronRight />
       </button>
-      <footer>
+      <div id="answer-area"></div>
+      <footer v-show="!hub?.inline">
         <button
           aria-label="表情"
           @click="
+            expanded = false;
             panel = !panel;
             if (panel) input?.blur();
             if (!away) nextTick(bottom);
@@ -329,7 +426,7 @@ function deleteSticker(i: number) {
           ref="input"
           rows="1"
           v-model="s.draft"
-          @focus="panel = false"
+          @focus="expanded = panel = false"
           @keydown="key"
           placeholder="说点什么…"
           enterkeyhint="send"
@@ -344,6 +441,14 @@ function deleteSticker(i: number) {
           <Sun />
         </button>
         <button
+          :disabled="!ready"
+          aria-label="更多功能"
+          :aria-expanded="expanded"
+          @click="expand"
+        >
+          <Plus />
+        </button>
+        <button
           aria-label="发送"
           class="send"
           :disabled="!ready"
@@ -353,6 +458,11 @@ function deleteSticker(i: number) {
           <Send />
         </button>
       </footer>
+      <div class="q-grid" v-if="expanded">
+        <button v-for="(title, i) in tools" @click="tool(title)">
+          <component :is="icons[i]" />{{ title }}
+        </button>
+      </div>
       <div class="stickers" v-if="panel">
         <button v-for="id in s.stickers.me" @click="send('', id)">
           <Media :id="id" /></button
@@ -403,6 +513,13 @@ function deleteSticker(i: number) {
               </button>
             </section>
           </template>
+          <h4>提问与互动</h4>
+          <section>
+            <button v-for="(title, i) in extraMenu" @click="hub?.open(title)">
+              <component :is="menuIcons[i]" class="badge" />{{ title
+              }}<ChevronRight />
+            </button>
+          </section>
           <div class="brand"><Heart :size="15" /> Heart</div>
         </template>
         <template v-if="screen === 2">
@@ -569,5 +686,14 @@ function deleteSticker(i: number) {
     >
       {{ failed ? "消息未保存" : error }} · 点此重试
     </button>
+    <Hub
+      ref="hub"
+      v-if="ready"
+      :s="s"
+      :event="event"
+      :reply="reply"
+      :name="name"
+      @chat="go(0)"
+    />
   </main>
 </template>

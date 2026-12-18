@@ -1,3 +1,4 @@
+import type { Entry } from "./questions.ts";
 import { ref, computed, nextTick, type Ref } from "vue";
 import { db, page, copy } from "./db";
 import {
@@ -78,13 +79,56 @@ export function chat(s: Ref<State>, feed: Ref<HTMLElement | undefined>) {
       ts: Date.now(),
       read: side === "other",
     };
-    rows.value.push(m);
-    if (away.value) notice.value = true;
-    else void nextTick(bottom);
+    display(m);
     return rows.value.at(-1)!;
   }
-  function send(text = "", media = "", manual = false) {
-    const own = manual ? null : add("me", text, [], media);
+  function display(m: Message) {
+    // Normal sends append in O(1). Only a slow event commit can arrive out of order.
+    if ((rows.value.at(-1)?.seq ?? 0) < m.seq) rows.value.push(m);
+    else
+      rows.value.splice(
+        rows.value.findIndex((v) => v.seq > m.seq),
+        0,
+        m,
+      );
+    if (away.value) notice.value = true;
+    else void nextTick(bottom);
+  }
+  // A result and its reveal cursor commit together, even if the tab reloads.
+  async function event(
+    side: Side,
+    text: string,
+    entry?: Entry,
+    system = false,
+    prompt = false,
+  ) {
+    const m: Message = {
+      seq: ++seq,
+      ts: Date.now(),
+      side,
+      text,
+      media: "",
+      read: true,
+      ids: [],
+      system,
+      prompt,
+      questionId: entry?.id,
+    };
+    const tx = (await db).transaction(["messages", "qa"], "readwrite");
+    await Promise.all([
+      tx.objectStore("messages").add(m),
+      entry && tx.objectStore("qa").put(copy(entry)),
+      tx.done,
+    ]);
+    display(m);
+  }
+  function send(
+    text = "",
+    media = "",
+    manual = false,
+    triggeredWait?: number[],
+  ) {
+    const own = manual || triggeredWait ? null : add("me", text, [], media);
     const saved = own ? persist(own, true) : Promise.resolve();
     // Freeze the round's controls so an unfinished edit cannot invalidate queued timers.
     const {
@@ -126,7 +170,8 @@ export function chat(s: Ref<State>, feed: Ref<HTMLElement | undefined>) {
         typing.value = cfg.typing && !manual;
         const n = manual ? 1 : range(cfg.burst);
         for (let i = 0; i < n; i++) {
-          if (!manual) await delay(range(i ? cfg.gap : cfg.wait, 1000));
+          if (!manual)
+            await delay(range(i ? cfg.gap : (triggeredWait ?? cfg.wait), 1000));
           const result = draw(cards.value, cfg, manual);
           if (!result) {
             empty.value = true;
@@ -143,6 +188,8 @@ export function chat(s: Ref<State>, feed: Ref<HTMLElement | undefined>) {
       });
   }
   return {
+    event,
+    reply: (wait: number[]) => send("", "", false, wait),
     rows,
     more,
     older,

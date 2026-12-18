@@ -1,3 +1,4 @@
+import { checkEntries, checkPrefs, type Entry } from "./questions.ts";
 import { defaults, normalizeProfiles, type State } from "./model.ts";
 import { copy, db, type Backup } from "./db.ts";
 function check(ok: unknown, msg = "文件损坏或格式不正确"): asserts ok {
@@ -13,8 +14,9 @@ const list = (v: unknown): any[] => {
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 export function validate(s: State) {
+  if (s.questions !== undefined) checkPrefs(s.questions);
   const d = defaults();
-  for (const k of Object.keys(d) as (keyof State)[])
+  for (const k of Object.keys(d) as (keyof typeof d)[])
     check(typeof s[k] === typeof d[k]);
   for (const p of [s.me, s.other])
     for (const k of Object.keys(d.me) as (keyof State["me"])[])
@@ -114,9 +116,12 @@ export async function preview(raw: string, current: State) {
     assets: Backup["media"] = [],
     messages: Backup["messages"] | undefined;
   let skipped = 0;
+  let entries: Entry[] = [];
   const conflicts: string[] = [];
   if (x._type === "heart-v2" && x.version === 2) {
     s = normalizeProfiles(x.state);
+    entries = "entries" in x ? list(x.entries) : [];
+    checkEntries(entries);
     messages = list(x.messages);
     assets = list(x.media);
     validate(s);
@@ -209,7 +214,17 @@ export async function preview(raw: string, current: State) {
       "meStatus",
     ])
       if (k in x) {
-        if (k in s.extras && !same(s.extras[k], x[k])) conflicts.push(k);
+        if (k === "pokeActions" && k in s.extras) {
+          const old = list(s.extras[k]);
+          const seen = new Set();
+          for (const a of list(x[k])) {
+            check(!seen.has(a.id));
+            seen.add(a.id);
+            const prior = old.find((v) => v.id === a.id);
+            if (!prior) old.push(a);
+            else if (!same(prior, a)) conflicts.push(a.id);
+          }
+        } else if (k in s.extras && !same(s.extras[k], x[k])) conflicts.push(k);
         else s.extras[k] = x[k];
       }
     validate(s);
@@ -218,6 +233,7 @@ export async function preview(raw: string, current: State) {
     s,
     assets,
     messages,
+    entries,
     skipped,
     conflicts,
     duplicates: s.cards.length - new Set(s.cards.map((c) => c.text)).size,

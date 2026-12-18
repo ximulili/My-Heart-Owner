@@ -44,8 +44,8 @@ function read(e: Event) {
 }
 function apply() {
   run(async () => {
-    const { s, assets, messages } = info.value!;
-    await save(s, assets, messages);
+    const { s, assets, messages, entries } = info.value!;
+    await save(s, assets, messages, "", entries);
     localStorage.setItem("HeartV2.draft", s.draft);
     location.reload();
   });
@@ -88,7 +88,9 @@ function apply() {
     >
       {{ label }} {{ (info.s.extras[key] as unknown[])?.length }}
     </p>
-    <p v-if="info.messages">消息 {{ info.messages.length }}</p>
+    <p v-if="info.messages">
+      消息 {{ info.messages.length }} · 问答 {{ info.entries.length }}
+    </p>
     <p>跳过相同 ID {{ info.skipped }} · 同文保留 {{ info.duplicates }}</p>
     <p v-if="info.conflicts.length">
       内容冲突，未覆盖。{{ info.conflicts.slice(0, 5).join("、") }}
