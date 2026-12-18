@@ -45,7 +45,7 @@ function read(e: Event) {
 function apply() {
   run(async () => {
     const { s, assets, messages, entries } = info.value!;
-    await save(s, assets, messages, "", entries);
+    await save(s, assets, messages, "", entries, info.value!.pulse);
     localStorage.setItem("HeartV2.draft", s.draft);
     location.reload();
   });

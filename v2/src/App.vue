@@ -33,6 +33,12 @@ import {
   BookHeart,
   Zap,
 } from "@lucide/vue";
+import PulseSettings from "./PulseSettings.vue";
+import StatusStrip from "./StatusStrip.vue";
+import Notifications from "./Notifications.vue";
+import { usePulse } from "./usePulse";
+import { Bell, Moon, Radio, CloudSun, ChevronDown } from "@lucide/vue";
+import "./pulse.css";
 import Bubble from "./Bubble.vue";
 import Media from "./Media.vue";
 import Library from "./Library.vue";
@@ -41,6 +47,7 @@ const s = ref(defaults()),
   feed = ref<HTMLElement>(),
   input = ref<HTMLTextAreaElement>();
 const {
+  incoming,
   rows,
   more,
   older,
@@ -132,6 +139,32 @@ const screen = ref(0),
   ready = ref(false),
   error = ref(""),
   saving = ref(false);
+const pulsePage = ref("");
+const pulseMenu = ["主动互动", "站内通知", "勿扰模式", "双方状态"];
+const pulseIcons = [Radio, Bell, Moon, CloudSun];
+const {
+  plan,
+  clock,
+  expanded: showStatus,
+  alerts,
+  error: pulseError,
+  dismiss,
+  refresh,
+  activity,
+} = usePulse(
+  ready,
+  computed(() => !screen.value && !hub.value?.page && !pulsePage.value),
+  incoming,
+  bottom,
+  away,
+);
+function openChat() {
+  alerts.value = [];
+  pulsePage.value = "";
+  hub.value?.close();
+  go(0);
+  nextTick(bottom);
+}
 const profile = computed(() => s.value[side.value]);
 const name = (k: Side) =>
   s.value[k].note ||
@@ -362,13 +395,40 @@ function deleteSticker(i: number) {
           <Media class="avatar" :id="s.other.avatar" side="other" />
           <div>
             {{ name("other")
-            }}<small><i></i>{{ typing ? "正在输入…" : "在线" }}</small>
+            }}<small
+              ><i></i
+              >{{
+                typing
+                  ? "正在输入…"
+                  : activity || clock.presence || plan.bar.presence
+              }}</small
+            >
           </div>
+        </button>
+        <button
+          aria-label="双方状态栏"
+          v-if="ready && plan.bar.show"
+          :aria-expanded="showStatus"
+          @click="showStatus = !showStatus"
+        >
+          <ChevronDown
+            class="strip-chevron"
+            :style="{ transform: showStatus ? 'rotate(180deg)' : '' }"
+          />
         </button>
         <button aria-label="设置" :disabled="!ready" @click="go(1)">
           <Settings2 />
         </button>
       </header>
+      <StatusStrip
+        v-if="showStatus && plan.bar.show"
+        :bar="plan.bar"
+        :clock="clock"
+        :s="s"
+        :name="name"
+        @edit="pulsePage = '我的状态'"
+        @refresh="refresh"
+      />
       <div
         class="feed"
         ref="feed"
@@ -469,7 +529,7 @@ function deleteSticker(i: number) {
         ><button @click="go(5, 'me')"><Plus />添加</button>
       </div>
     </div>
-    <div v-if="screen" class="settings">
+    <div v-if="screen" v-show="!pulsePage" class="settings">
       <header>
         <button aria-label="返回" :disabled="saving" @click="back">
           <ChevronLeft /></button
@@ -513,6 +573,13 @@ function deleteSticker(i: number) {
               </button>
             </section>
           </template>
+          <h4>主动与状态</h4>
+          <section>
+            <button v-for="(title, i) in pulseMenu" @click="pulsePage = title">
+              <component :is="pulseIcons[i]" class="badge" />{{ title
+              }}<ChevronRight />
+            </button>
+          </section>
           <h4>提问与互动</h4>
           <section>
             <button v-for="(title, i) in extraMenu" @click="hub?.open(title)">
@@ -695,5 +762,36 @@ function deleteSticker(i: number) {
       :name="name"
       @chat="go(0)"
     />
+    <PulseSettings
+      v-if="pulsePage"
+      :title="pulsePage"
+      :plan="plan"
+      :clock="clock"
+      :s="s"
+      @exit="pulsePage = ''"
+    />
+    <Notifications
+      :items="alerts"
+      :avatar="s.other.avatar"
+      :name="name('other')"
+      :count="clock.unread"
+      :hidden="plan.notify.hidden"
+      @dismiss="dismiss"
+      @open="openChat"
+    />
+    <button
+      class="unread-float"
+      v-if="clock.unread && !alerts.length"
+      @click="openChat"
+    >
+      <Bell />{{ clock.unread }} 条未读
+    </button>
+    <button
+      class="error pulse-error"
+      v-if="pulseError"
+      @click="pulseError = ''"
+    >
+      {{ pulseError }}
+    </button>
   </main>
 </template>

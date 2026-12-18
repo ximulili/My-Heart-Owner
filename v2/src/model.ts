@@ -14,6 +14,8 @@ export type Card = {
 export type Side = "me" | "other";
 export type Message = {
   seq: number;
+  eventId?: string;
+  kind?: string;
   questionId?: string;
   system?: boolean;
   prompt?: boolean;

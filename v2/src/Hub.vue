@@ -228,7 +228,7 @@ function quick() {
   if (p.value.shortcut) act(p.value.shortcut);
 }
 onMounted(() => run(api.resume));
-defineExpose({ open, record, quick, poke, inline, close });
+defineExpose({ page, open, record, quick, poke, inline, close });
 </script>
 <template>
   <Teleport to="#answer-area">
@@ -380,8 +380,7 @@ defineExpose({ open, record, quick, poke, inline, close });
             v-for="v in p.actions.filter((a) => a.enabled)"
             @click="act(v.id)"
           >
-            <span v-if="v.icon">{{ v.icon }}</span
-            ><component
+            <span v-if="v.icon">{{ v.icon }}</span><component
               v-else
               :is="actionIcons[Number(v.id.slice(5))] ?? Hand"
             />{{ v.name }}

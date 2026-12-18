@@ -1,0 +1,189 @@
+main {
+  --p-accent: var(--rose);
+  --p-shadow: 0 6px 24px #60403c20;
+  --p-card: #fffdfaee;
+  --p-space: 12px;
+  --p-round: 20px;
+}
+.pulse-settings {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+.pulse-settings .content {
+  padding-bottom: 42px;
+}
+.pulse-line,
+.status-word,
+.heart-strip > div,
+.banner-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pulse-line button {
+  flex: 1;
+  text-align: left;
+  justify-content: space-between;
+  padding: 0;
+  min-height: 53px;
+}
+.pulse-line button svg {
+  width: 16px;
+  color: var(--mute);
+}
+.pulse-settings textarea {
+  width: 100%;
+  resize: vertical;
+  padding: var(--p-space) 0;
+}
+.pulse-settings input[type="time"],
+.pulse-settings input[type="radio"] {
+  margin-left: auto;
+}
+.pulse-settings label small {
+  max-width: 60%;
+  overflow-wrap: anywhere;
+}
+.pulse-settings section {
+  margin-top: 10px;
+}
+.test-event {
+  margin: 18px auto;
+}
+.status-word {
+  min-height: 56px;
+}
+.status-word input:not([type]) {
+  max-width: none;
+  text-align: left;
+  flex: 1;
+}
+.status-word input:first-child {
+  flex: none;
+  width: 42px;
+}
+.status-word button {
+  padding: 0;
+  color: var(--mute);
+}
+.status-word svg,
+.strip-chevron,
+.heart-strip .lucide {
+  width: 18px;
+  color: var(--mute);
+}
+.heart-strip {
+  padding: 3px 8px 3px 16px;
+  border-bottom: 1px solid var(--line);
+  max-height: 25dvh;
+  overflow: auto;
+}
+.heart-strip > div {
+  min-height: 44px;
+}
+.heart-strip .avatar {
+  width: 28px;
+  height: 28px;
+}
+.strip-scroll {
+  flex: 1;
+  overflow: auto;
+  scrollbar-width: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+.strip-scroll b {
+  font-weight: 500;
+}
+.strip-scroll span {
+  flex-shrink: 0;
+}
+.banners {
+  position: absolute;
+  z-index: 20;
+  top: calc(env(safe-area-inset-top) + 8px);
+  left: 3%;
+  width: 94%;
+  pointer-events: none;
+}
+.banners button {
+  background: var(--p-card);
+  backdrop-filter: blur(18px);
+  padding: var(--p-space);
+  border-radius: var(--p-round);
+  box-shadow: var(--p-shadow);
+  margin-bottom: 7px;
+  touch-action: none;
+  width: 100%;
+  text-align: left;
+  pointer-events: auto;
+}
+.banners button > div {
+  flex: 1;
+  min-width: 0;
+}
+.banner-name {
+  font-size: 15px;
+  font-weight: 500;
+}
+.banner-name time {
+  font-size: 12px;
+  color: var(--mute);
+  margin-left: auto;
+}
+.excerpt {
+  font-size: 14px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.unread,
+.unread-float {
+  font-size: 12px;
+  border-radius: var(--p-round);
+  background: var(--p-accent);
+  color: white;
+  padding: 1px 7px;
+}
+.unread-float {
+  position: absolute;
+  right: 14px;
+  bottom: calc(env(safe-area-inset-bottom) + 76px);
+  z-index: 8;
+  padding: 0 14px;
+  box-shadow: var(--p-shadow);
+}
+.slide-enter-active,
+.slide-leave-active {
+  transition:
+    transform 0.26s,
+    opacity 0.24s;
+}
+.slide-enter-from,
+.slide-leave-to {
+  transform: translateY(-110%);
+  opacity: 0;
+}
+.pulse-error {
+  z-index: 22;
+}
+@media (prefers-reduced-motion: reduce) {
+  .slide-enter-active,
+  .slide-leave-active {
+    transition: none;
+  }
+}
+.sender-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.banner-name time,
+.banner-name .unread {
+  flex-shrink: 0;
+}

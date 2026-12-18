@@ -1,3 +1,4 @@
+import { writeMessage } from "./events";
 import type { Entry } from "./questions.ts";
 import { ref, computed, nextTick, type Ref } from "vue";
 import { db, page, copy } from "./db";
@@ -30,8 +31,10 @@ export function chat(s: Ref<State>, feed: Ref<HTMLElement | undefined>) {
     for (;;) {
       try {
         const d = await db;
-        if (insert) await d.add("messages", copy(m));
-        else await d.put("messages", copy(m));
+        if (insert) {
+          await writeMessage(m);
+          seq = Math.max(seq, m.seq);
+        } else await d.put("messages", copy(m));
         return;
       } catch {
         failed.value = true;
@@ -114,12 +117,19 @@ export function chat(s: Ref<State>, feed: Ref<HTMLElement | undefined>) {
       prompt,
       questionId: entry?.id,
     };
-    const tx = (await db).transaction(["messages", "qa"], "readwrite");
-    await Promise.all([
-      tx.objectStore("messages").add(m),
-      entry && tx.objectStore("qa").put(copy(entry)),
-      tx.done,
-    ]);
+    if (await writeMessage(m, entry)) {
+      seq = Math.max(seq, m.seq);
+      display(m);
+    }
+  }
+  function incoming(m: Message) {
+    seq = Math.max(seq, m.seq);
+    if (
+      rows.value.some(
+        (v) => v.seq === m.seq && v.ts === m.ts && v.text === m.text,
+      )
+    )
+      return;
     display(m);
   }
   function send(
@@ -188,6 +198,7 @@ export function chat(s: Ref<State>, feed: Ref<HTMLElement | undefined>) {
       });
   }
   return {
+    incoming,
     event,
     reply: (wait: number[]) => send("", "", false, wait),
     rows,

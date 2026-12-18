@@ -1,3 +1,4 @@
+import { validateSnapshot, type Snapshot } from "./pulse.ts";
 import { checkEntries, checkPrefs, type Entry } from "./questions.ts";
 import { defaults, normalizeProfiles, type State } from "./model.ts";
 import { copy, db, type Backup } from "./db.ts";
@@ -115,6 +116,7 @@ export async function preview(raw: string, current: State) {
   let s = copy(current),
     assets: Backup["media"] = [],
     messages: Backup["messages"] | undefined;
+  let pulse: Snapshot | undefined;
   let skipped = 0;
   let entries: Entry[] = [];
   const conflicts: string[] = [];
@@ -139,6 +141,10 @@ export async function preview(raw: string, current: State) {
       ...s.stickers.other,
     ])
       check(!id || keys.has(id));
+    if (x.pulse) {
+      validateSnapshot(x.pulse);
+      pulse = x.pulse;
+    }
     let seq = 0;
     for (const m of messages) {
       check(
@@ -234,6 +240,7 @@ export async function preview(raw: string, current: State) {
     assets,
     messages,
     entries,
+    pulse,
     skipped,
     conflicts,
     duplicates: s.cards.length - new Set(s.cards.map((c) => c.text)).size,

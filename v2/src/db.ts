@@ -1,3 +1,4 @@
+import type { Clock, Plan, Snapshot } from "./pulse.ts";
 import type { Entry } from "./questions.ts";
 import { openDB, type DBSchema } from "idb";
 import {
@@ -7,13 +8,20 @@ import {
   type Message,
 } from "./model.ts";
 interface Store extends DBSchema {
+  rules: { key: string; value: Plan };
+  clock: { key: string; value: Clock };
+  chime: { key: string; value: string };
   qa: { key: string; value: Entry; indexes: { due: number } };
   messages: { key: number; value: Message };
   media: { key: string; value: string };
   config: { key: string; value: State };
 }
-export const db = openDB<Store>("HeartV2", 2, {
+export const db = openDB<Store>("HeartV2", 3, {
   upgrade(d, old) {
+    d.createObjectStore("rules");
+    d.createObjectStore("clock");
+    d.createObjectStore("chime");
+    if (old >= 2) return;
     d.createObjectStore("qa", { keyPath: "id" }).createIndex("due", "due");
     if (old) return;
     d.createObjectStore("messages", { keyPath: "seq" });
@@ -44,25 +52,39 @@ export async function page(before?: number) {
 export type Backup = {
   _type: "heart-v2";
   version: 2;
+  pulse?: Snapshot;
   state: State;
   messages: Message[];
   entries: Entry[];
   media: [string, string][];
 };
-const stores = ["config", "messages", "media", "qa"] as const;
+const stores = [
+  "config",
+  "messages",
+  "media",
+  "qa",
+  "clock",
+  "rules",
+  "chime",
+] as const;
 export async function backup(): Promise<Backup> {
   const tx = (await db).transaction(stores);
   const media = tx.objectStore("media");
-  const [state, messages, keys, data, entries] = await Promise.all([
-    tx.objectStore("config").get("current"),
-    tx.objectStore("messages").getAll(),
-    media.getAllKeys(),
-    media.getAll(),
-    tx.objectStore("qa").getAll(),
-  ]);
+  const [state, messages, keys, data, entries, plan, clock, tone] =
+    await Promise.all([
+      tx.objectStore("config").get("current"),
+      tx.objectStore("messages").getAll(),
+      media.getAllKeys(),
+      media.getAll(),
+      tx.objectStore("qa").getAll(),
+      tx.objectStore("rules").get("current"),
+      tx.objectStore("clock").get("current"),
+      tx.objectStore("chime").get("current"),
+    ]);
   return {
     _type: "heart-v2",
     version: 2,
+    ...(plan || clock || tone ? { pulse: { plan, clock, tone } } : {}),
     state: normalizeProfiles(state ?? defaults()),
     messages,
     entries,
@@ -75,6 +97,7 @@ export async function save(
   restore?: Message[],
   remove = "",
   entries: Entry[] = [],
+  pulse?: Snapshot,
 ) {
   const snapshot = copy(state);
   const tx = (await db).transaction(stores, "readwrite");
@@ -83,7 +106,9 @@ export async function save(
     messages = tx.objectStore("messages");
   if (
     restore &&
-    ((await tx.objectStore("qa").count()) ||
+    ((await tx.objectStore("rules").count()) ||
+      (await tx.objectStore("clock").count()) ||
+      (await tx.objectStore("qa").count()) ||
       (await cfg.count()) ||
       (await messages.count()) ||
       (await media.count()))
@@ -92,6 +117,14 @@ export async function save(
       "为保护现有数据，只能恢复到空库。请使用新的浏览器配置或独立端口。",
     );
   const ops: Promise<unknown>[] = [cfg.put(snapshot, "current")];
+  if (restore && pulse) {
+    if (pulse.plan)
+      ops.push(tx.objectStore("rules").put(pulse.plan, "current"));
+    if (pulse.clock)
+      ops.push(tx.objectStore("clock").put(pulse.clock, "current"));
+    if (pulse.tone)
+      ops.push(tx.objectStore("chime").put(pulse.tone, "current"));
+  }
   for (const e of entries) ops.push(tx.objectStore("qa").add(e));
   if (remove) ops.push(media.delete(remove));
   for (const [k, v] of assets) ops.push(media.add(v, k));
