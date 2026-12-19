@@ -106,7 +106,7 @@ export function usePulse(
           const reset =
             !initialized || p.bar.expanded !== plan.value.bar.expanded;
           plan.value = p;
-          if (reset) expanded.value = p.bar.expanded;
+          if (reset) expanded.value = p.bar.show && p.bar.expanded;
           initialized = true;
           if (
             !p.notify.enabled ||
@@ -142,12 +142,5 @@ export function usePulse(
       }
     });
   });
-  async function refresh() {
-    try {
-      await runEvents("refresh");
-    } catch (e) {
-      report(e);
-    }
-  }
-  return { plan, clock, expanded, alerts, error, dismiss, refresh, activity };
+  return { plan, clock, expanded, alerts, error, dismiss, activity };
 }

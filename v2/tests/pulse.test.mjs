@@ -141,23 +141,30 @@ test("旧版状态、手动刷新、概率 0 及 100", () => {
     mottoPool: ["晴天"],
     meStatus: { doing: "散步" },
   };
-  migrate(p, s);
-  migrate(p, s);
-  assert.equal(p.bar.words.filter((w) => w.text === "阵雨").length, 1);
-  assert.equal(p.bar.mine[2].text, "散步");
+  migrate(p, s, c);
+  migrate(p, s, c);
+  const l = p.bar.library;
+  assert.equal(l.items.filter((w) => w.text === "阵雨").length, 1);
+  assert.equal(l.items.find((w) => w.id === l.mine[0]).text, "散步");
   p.bar.auto = true;
   p.bar.interval = [1, 1];
   p.bar.chance = 0;
+  const before = [...c.currentStatus];
   prepare(p, c, now);
   step(1);
-  assert.equal(c.status.length, 0);
+  assert.deepEqual(c.currentStatus, before);
   p.bar.chance = 100;
+  l.scope = ["天气"];
   step(2);
-  assert.equal(c.status.length, 4);
-  p.bar.randomPresence = false;
-  p.bar.presence = "忙碌中";
+  assert.ok(c.currentStatus.length > 0);
+  assert.ok(
+    c.currentStatus.every(
+      (id) => l.items.find((w) => w.id === id).group === "天气",
+    ),
+  );
+  l.items = l.items.filter((w) => w.text !== "在线");
   refreshStatus(p, c);
-  assert.equal(c.presence, "忙碌中");
+  assert.ok(l.items.every((w) => w.text !== "在线"));
 });
 test("手动测试开关和概率、字卡范围、多种互动复用", () => {
   const { step, s, p } = setup();
@@ -179,7 +186,7 @@ test("手动测试开关和概率、字卡范围、多种互动复用", () => {
   assert.equal(step(0, true)[0].text, "x");
   p.actions[0].enabled = false;
   p.actions[2].enabled = true;
-  assert.equal(step(1, true)[0].text, "白厄 戳了戳 我");
+  assert.equal(step(1, true)[0].text, "白厄轻轻戳了戳我的脸颊。");
   s.questions = initial();
   s.questions.actions = [
     {
@@ -190,7 +197,7 @@ test("手动测试开关和概率、字卡范围、多种互动复用", () => {
   ];
   p.actions[2].enabled = false;
   p.actions[3].enabled = true;
-  assert.equal(step(2, true)[0].text, "白厄 对 我 微笑");
+  assert.equal(step(2, true)[0].text, "白厄对我微笑。");
 });
 test("不补发时跳过过期事件，后续时段正常工作", () => {
   const { p, c, step } = setup();
@@ -206,4 +213,14 @@ test("手动测试不改变正式调度、额度、未回复计数或素材冷�
   track(c, { eventId: sample.id, ts: now, side: "other" });
   assert.deepEqual(c, { ...before, unread: 1 });
   assert.equal(step(1).length, 1);
+});
+
+test("白厄互动可由定时规则主动触发", () => {
+  const { p, step } = setup();
+  p.triggers[4].enabled = false;
+  p.actions[0].enabled = false;
+  p.actions[2].enabled = true;
+  const [message] = step(1);
+  assert.equal(message.actionId, "built1");
+  assert.equal(message.text, "白厄轻轻戳了戳我的脸颊。");
 });

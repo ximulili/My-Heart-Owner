@@ -12,7 +12,6 @@ import {
   track,
   prepare,
   migrate,
-  refreshStatus,
   validatePlan,
   type Plan,
   type Clock,
@@ -99,7 +98,7 @@ export async function markRead() {
   publish({ clock: c, messages: [] });
 }
 export async function runEvents(
-  mode: "phone" | "start" | "tick" | "manual" | "refresh" | "save",
+  mode: "phone" | "start" | "tick" | "manual" | "save",
   plan?: Plan,
   tone?: string,
   command?: Command,
@@ -117,7 +116,9 @@ export async function runEvents(
   const state =
     (needsState ? await tx.objectStore("config").get(key) : undefined) ??
     defaults();
-  const p = migrate(plan ? copy(plan) : (old ?? settings()), state);
+  const needsMigration = !!old && !old.bar.library;
+  const p = migrate(plan ? copy(plan) : (old ?? settings()), state, c);
+  if (needsMigration && mode !== "save") await w.rules.put(p, key);
   if (mode === "save") {
     await w.rules.put(p, key);
     if (tone !== undefined) {
@@ -141,12 +142,6 @@ export async function runEvents(
     for (const log of logs) await w.insert(callMessage(log));
   }
   prepare(p, c, now, old);
-  if (mode === "refresh") refreshStatus(p, c);
-  if (
-    mode === "save" &&
-    (!p.bar.randomPresence || p.bar.presence !== old?.bar.presence)
-  )
-    c.presence = p.bar.presence;
   const { output, result } = advance(
     p,
     c,
@@ -171,6 +166,8 @@ export async function runEvents(
         read: true,
         media: part.media,
         system: part.system,
+        actionId: part.actionId,
+        interaction: part.interaction,
         questionId: part.entry?.id,
         prompt: !!part.entry,
         eventId: part.id,

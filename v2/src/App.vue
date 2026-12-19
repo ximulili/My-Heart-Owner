@@ -1,4 +1,16 @@
 <script setup lang="ts">
+import { selectedStatuses } from "./status";
+import AppearancePanel from "./Appearance.vue";
+import {
+  appearanceDefaults,
+  effective,
+  preset,
+  themeVariables,
+  wallpaperDefaults,
+  type Theme,
+  type ThemeId,
+  type Wallpaper,
+} from "./theme";
 import { ref, computed, watch, onMounted, nextTick } from "vue";
 import {
   ChevronLeft,
@@ -7,7 +19,7 @@ import {
   Smile,
   Sun,
   Send,
-  Heart,
+  Sparkles,
   Layers,
   MessagesSquare,
   Palette,
@@ -17,7 +29,7 @@ import {
   Camera,
   X,
 } from "@lucide/vue";
-import { defaults, uid, type Side } from "./model";
+import { defaults, uid, type Side, type State } from "./model";
 import { db, load, save } from "./db";
 import { validate } from "./import";
 import { chat } from "./chat";
@@ -28,16 +40,15 @@ import {
   ListChecks,
   Layers2,
   MessageCircleQuestion,
-  Pointer,
   Hand,
-  BookHeart,
+  BookOpen,
   Zap,
 } from "@lucide/vue";
 import PulseSettings from "./PulseSettings.vue";
 import StatusStrip from "./StatusStrip.vue";
 import Notifications from "./Notifications.vue";
 import { usePulse } from "./usePulse";
-import { Bell, Moon, Radio, CloudSun, ChevronDown } from "@lucide/vue";
+import { Bell, Moon, Radio, CloudSun } from "@lucide/vue";
 import "./pulse.css";
 import { Phone, Mic, Keyboard, AudioLines } from "@lucide/vue";
 import { studio, loadStudio, soundError, storeStudio } from "./sound";
@@ -50,7 +61,7 @@ import Bubble from "./Bubble.vue";
 import Media from "./Media.vue";
 import Library from "./Library.vue";
 import Files from "./Files.vue";
-const s = ref(defaults()),
+const s = ref<State>(defaults()),
   feed = ref<HTMLElement>(),
   input = ref<HTMLTextAreaElement>();
 const {
@@ -70,7 +81,28 @@ const {
   away,
   event,
   reply,
-} = chat(s, feed);
+} = chat(s, feed, animateInteraction);
+function animateInteraction(m: import("./model").Message) {
+  if (!m.actionId || matchMedia("(prefers-reduced-motion: reduce)").matches)
+    return;
+  const side = m.side === "me" ? "other" : "me";
+  const selector = `.chat [data-interaction-avatar="${side}"]`;
+  if (side === "me" && !document.querySelector(selector)) {
+    if (plan.value.bar.show) showStatus.value = true;
+  }
+  const motion =
+    "motion-" + (/^built[0-8]$/.test(m.actionId) ? m.actionId : "built0");
+  void nextTick(() => {
+    for (const avatar of document.querySelectorAll<HTMLElement>(selector)) {
+      if (!avatar.getClientRects().length) continue;
+      for (const cls of [...avatar.classList])
+        if (cls.startsWith("motion-")) avatar.classList.remove(cls);
+      void avatar.getBoundingClientRect();
+      avatar.classList.add(motion);
+      avatar.onanimationend = () => avatar.classList.remove(motion);
+    }
+  });
+}
 const hub = ref<InstanceType<typeof Hub>>();
 const expanded = ref(false);
 watch(
@@ -79,15 +111,8 @@ watch(
     if (!away.value) nextTick(bottom);
   },
 );
-const tools = [...kinds, "戳一戳", "互动"];
-const icons = [
-  ListChecks,
-  CircleHelp,
-  Layers2,
-  MessageCircleQuestion,
-  Pointer,
-  Hand,
-];
+const tools = kinds;
+const icons = [ListChecks, CircleHelp, Layers2, MessageCircleQuestion];
 const extraMenu = [
   "提问设置",
   "反向提问库",
@@ -95,31 +120,40 @@ const extraMenu = [
   "互动管理",
   "快捷互动设置",
 ];
-const menuIcons = [CircleHelp, MessageCircleQuestion, BookHeart, Hand, Zap];
-let avatarTimer = 0,
-  lastTap = 0;
-function tap(k: Side) {
+const menuIcons = [CircleHelp, MessageCircleQuestion, BookOpen, Hand, Zap];
+let avatarTimer = 0;
+let pendingAvatar: EventTarget | null = null;
+function cancelAvatarTap() {
+  clearTimeout(avatarTimer);
+  pendingAvatar = null;
+}
+function tap(k: Side, e: MouseEvent) {
   if (k === "me") {
     go(2, k);
     return;
   }
-  const now = Date.now();
-  if (now - lastTap < 310) {
-    clearTimeout(avatarTimer);
-    lastTap = 0;
+  if (e.detail === 0) {
+    cancelAvatarTap();
+    hub.value?.open("互动");
+    return;
+  }
+  if (pendingAvatar === e.currentTarget) {
+    cancelAvatarTap();
     hub.value?.quick();
     return;
   }
-  lastTap = now;
+  cancelAvatarTap();
+  pendingAvatar = e.currentTarget;
   avatarTimer = window.setTimeout(() => {
-    lastTap = 0;
-    go(2, k);
+    pendingAvatar = null;
+    input.value?.blur();
+    expanded.value = panel.value = false;
+    hub.value?.open("互动");
   }, 310);
 }
 function tool(title: string) {
   expanded.value = false;
-  if (title === "戳一戳") hub.value?.poke();
-  else hub.value?.open(title);
+  hub.value?.open(title);
 }
 function expand() {
   panel.value = false;
@@ -159,7 +193,6 @@ const {
   alerts,
   error: pulseError,
   dismiss,
-  refresh,
   activity,
 } = usePulse(
   ready,
@@ -198,6 +231,29 @@ async function dial(style: string, incoming = false) {
     dialing.value = false;
   }
 }
+const recordingNow = ref(false);
+const headerStatus = computed(() => {
+  const l = plan.value.bar.library;
+  const selected = selectedStatuses(l, clock.value.currentStatus ?? l.other);
+  if (l.display === "multiple") return selected;
+  if (!selected.length) return [];
+  return [
+    selected[
+      l.display === "rotate"
+        ? (clock.value.rotateIndex ?? 0) % selected.length
+        : 0
+    ],
+  ];
+});
+const transientStatus = computed(() =>
+  recordingNow.value
+    ? "正在录音…"
+    : panel.value
+      ? "正在选择表情包…"
+      : typing.value
+        ? "正在输入…"
+        : activity.value,
+);
 function openChat() {
   phonePage.value = "";
   alerts.value = [];
@@ -233,6 +289,81 @@ const day = (ts: number) =>
   new Date(ts).toDateString() === new Date().toDateString()
     ? "今天"
     : new Date(ts).toLocaleDateString();
+const previousDefaults = defaults();
+function initialAppearance() {
+  const a = appearanceDefaults();
+  const { pink, round } = s.value;
+  if (pink !== previousDefaults.pink || round !== previousDefaults.round) {
+    const theme = preset("clear");
+    if (pink !== previousDefaults.pink) theme.me = pink;
+    if (round !== previousDefaults.round) {
+      theme.radius = round;
+      theme.shape = "custom";
+    }
+    a.choices.clear = theme;
+  }
+  return a;
+}
+const appearance = computed(() => s.value.appearance ?? initialAppearance());
+const art = computed(() => effective(appearance.value));
+const wallpaper = computed<Wallpaper>(
+  () => s.value.wallpaper ?? wallpaperDefaults(),
+);
+const wallpaperSrc = ref("");
+function selectTheme(id: ThemeId) {
+  (s.value.appearance ??= initialAppearance()).selected = id;
+}
+function updateTheme(patch: Partial<Theme>) {
+  const a = (s.value.appearance ??= initialAppearance());
+  a.choices[a.selected] = { ...art.value, ...patch };
+}
+function resetTheme() {
+  const a = (s.value.appearance ??= initialAppearance());
+  delete a.choices[a.selected];
+}
+function updateWallpaper(patch: Partial<Wallpaper>) {
+  s.value.wallpaper = { ...wallpaper.value, ...patch };
+}
+watch(
+  () => wallpaper.value.id,
+  async (id, _, cleanup) => {
+    let active = true;
+    cleanup(() => (active = false));
+    wallpaperSrc.value = "";
+    if (!id) return;
+    const data =
+      assets.find(([key]) => key === id)?.[1] ??
+      (await (await db).get("media", id));
+    if (active) wallpaperSrc.value = data ?? "";
+  },
+);
+async function uploadWallpaper(e: Event) {
+  const input = e.target as HTMLInputElement,
+    file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  if (!file.type.startsWith("image/") || file.size > 12 * 1024 * 1024) {
+    error.value = "请选择 12 MB 以内的图片";
+    return;
+  }
+  try {
+    const data = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    const img = new Image();
+    img.src = data;
+    await img.decode();
+    const id = uid();
+    assets.push([id, data]);
+    updateWallpaper({ id, enabled: true });
+    await commit();
+  } catch {
+    error.value = "无法读取壁纸图片";
+  }
+}
 const assets: [string, string][] = [];
 let installed: FontFace | undefined,
   remove = "";
@@ -293,12 +424,14 @@ watch(
   },
 );
 function go(n: number, k?: Side) {
+  cancelAvatarTap();
   voiceMode.value = false;
   if (n) hub.value?.close();
   expanded.value = false;
   panel.value = false;
   empty.value = false;
   if (k) side.value = k;
+  if (n === 6) s.value.appearance ??= initialAppearance();
   screen.value = n;
   if (!n && !away.value) nextTick(bottom);
 }
@@ -365,7 +498,6 @@ function resetFont() {
   if (!remove) remove = s.value.font;
   s.value.font = s.value.fontName = "";
   if (installed) document.fonts.delete(installed);
-  assets.length = 0;
 }
 async function upload(e: Event, kind: string) {
   const el = e.target as HTMLInputElement,
@@ -383,7 +515,6 @@ async function upload(e: Event, kind: string) {
       if (kind === "font") {
         await setFont(data);
         if (!remove) remove = s.value.font;
-        assets.length = 0;
         assets.push([id, data]);
         s.value.font = id;
         s.value.fontName = file.name;
@@ -417,7 +548,15 @@ function deleteSticker(i: number) {
 </script>
 <template>
   <main
+    :data-theme="appearance.selected"
+    :data-nav="art.header"
+    :data-composer="art.composer"
+    :data-tail="art.tail"
+    :data-ornament="art.ornament"
+    :data-motion="art.motion"
+    :data-plain="!!wallpaper.plain"
     :style="{
+      ...themeVariables(art, appearance.selected, wallpaper),
       '--size': s.size + 'px',
       '--pink': s.pink,
       '--round': s.round + 'px',
@@ -425,6 +564,13 @@ function deleteSticker(i: number) {
     }"
   >
     <div v-show="!screen" class="chat">
+      <div
+        v-if="wallpaper.enabled && wallpaperSrc"
+        class="chat-wall"
+        aria-hidden="true"
+      >
+        <img :src="wallpaperSrc" alt="" />
+      </div>
       <header>
         <button
           aria-label="返回"
@@ -434,32 +580,48 @@ function deleteSticker(i: number) {
         >
           <ChevronLeft />
         </button>
-        <button class="identity" :disabled="!ready" @click="tap('other')">
-          <Media class="avatar" :id="s.other.avatar" side="other" />
-          <div>
-            {{ name("other")
-            }}<small
-              ><i></i
-              >{{
-                typing
-                  ? "正在输入…"
-                  : activity || clock.presence || plan.bar.presence
-              }}</small
+        <div class="identity">
+          <button
+            class="identity-avatar"
+            :disabled="!ready"
+            aria-label="小白头像"
+            @click="tap('other', $event)"
+          >
+            <Media
+              class="avatar"
+              data-interaction-avatar="other"
+              :id="s.other.avatar"
+              side="other"
+            />
+          </button>
+          <div class="identity-labels">
+            <button
+              class="identity-name"
+              :disabled="!ready"
+              @click="go(2, 'other')"
             >
+              {{ name("other") }}
+            </button>
+            <button
+              class="identity-status"
+              aria-label="双方状态栏"
+              :aria-expanded="showStatus"
+              :disabled="!ready"
+              @click="showStatus = !showStatus"
+            >
+              <span v-if="transientStatus">{{ transientStatus }}</span>
+              <template v-else-if="headerStatus.length">
+                <span
+                  v-for="(v, i) in headerStatus"
+                  :key="v.id"
+                  :style="{ color: v.color }"
+                  >{{ i ? " · " : "" }}{{ v.icon }}{{ v.text }}</span
+                >
+              </template>
+              <span v-else>未设置状态</span>
+            </button>
           </div>
-        </button>
-        <button
-          aria-label="双方状态栏"
-          v-if="ready && plan.bar.show"
-          :aria-expanded="showStatus"
-          @click="showStatus = !showStatus"
-        >
-          <span class="status-hint">状态</span
-          ><ChevronDown
-            class="strip-chevron"
-            :style="{ transform: showStatus ? 'rotate(180deg)' : '' }"
-          />
-        </button>
+        </div>
         <button
           aria-label="电话"
           :disabled="!ready"
@@ -475,13 +637,13 @@ function deleteSticker(i: number) {
         </button>
       </header>
       <StatusStrip
-        v-if="showStatus && plan.bar.show"
+        @avatar="tap($event[0], $event[1])"
+        v-if="showStatus"
         :bar="plan.bar"
         :clock="clock"
         :s="s"
         :name="name"
         @edit="pulsePage = '我的状态'"
-        @refresh="refresh"
       />
       <div
         class="feed"
@@ -495,7 +657,7 @@ function deleteSticker(i: number) {
             class="avatar"
             :id="s.other.avatar"
             side="other"
-            @click="tap('other')"
+            @click="tap('other', $event)"
           />
           <h2>{{ name("other") }}</h2>
           <small>{{ s.other.english }}</small>
@@ -507,14 +669,24 @@ function deleteSticker(i: number) {
           <div class="stamp" v-if="!i || m.ts - rows[i - 1].ts > 300000">
             {{ day(m.ts) }}　{{ time(m.ts) }}
           </div>
-          <div v-if="m.system" class="q-system">{{ m.text }}</div>
+          <div v-if="m.system" class="q-system interaction-message">
+            {{ m.text }}
+          </div>
           <Bubble
             v-else
             @dial="dial"
             @record="hub?.record($event)"
             :m="m"
             :avatar="s[m.side].avatar"
-            @profile="tap(m.side)"
+            :class="{
+              'avatar-repeat':
+                art.grouped &&
+                i > 0 &&
+                !rows[i - 1].system &&
+                rows[i - 1].side === m.side &&
+                m.ts - rows[i - 1].ts <= 300000,
+            }"
+            @profile="tap(m.side, $event)"
           />
         </template>
       </div>
@@ -548,6 +720,7 @@ function deleteSticker(i: number) {
           <Smile />
         </button>
         <Recorder
+          @recording="recordingNow = $event"
           v-if="voiceMode"
           @send="
             (id, seconds) =>
@@ -591,6 +764,7 @@ function deleteSticker(i: number) {
           <Send />
         </button>
       </footer>
+      <div id="interaction-area"></div>
       <div class="q-grid" v-if="expanded">
         <button v-for="(title, i) in tools" @click="tool(title)">
           <component :is="icons[i]" />{{ title }}
@@ -613,7 +787,7 @@ function deleteSticker(i: number) {
           @click="back"
         >
           完成</button
-        ><Heart v-else class="logo" />
+        ><Sparkles v-else class="logo" />
       </header>
       <div class="content" :key="screen">
         <template v-if="screen === 1">
@@ -668,7 +842,7 @@ function deleteSticker(i: number) {
               }}<ChevronRight />
             </button>
           </section>
-          <div class="brand"><Heart :size="15" /> Heart</div>
+          <div class="brand"><Sparkles :size="15" /> Heart</div>
         </template>
         <template v-if="screen === 2">
           <label class="portrait"
@@ -755,45 +929,37 @@ function deleteSticker(i: number) {
                 @change="upload($event, 'stickers')"
             /></label></div
         ></template>
-        <template v-if="screen === 6">
-          <article class="me">
-            <div class="bubble">今天也想和你说说话。</div>
-          </article>
-          <h4>字体</h4>
-          <section>
-            <label
-              >字号 {{ s.size
-              }}<input type="range" min="12" max="26" v-model.number="s.size"
-            /></label>
-            <label
-              >上传字体<small>{{ s.fontName || "系统默认" }}</small
-              ><input
-                hidden
-                type="file"
-                accept=".woff,.woff2,.ttf,.otf"
-                @change="upload($event, 'font')"
-            /></label>
-            <button
-              @click="
-                resetFont();
-                s.size = 16;
-              "
-            >
-              恢复默认字体
-            </button>
-          </section>
-          <h4>我的气泡</h4>
-          <section>
-            <label>颜色<input type="color" v-model="s.pink" /></label
-            ><label
-              >圆角<input
-                type="range"
-                min="4"
-                max="26"
-                v-model.number="s.round"
-            /></label>
-          </section>
-        </template>
+        <AppearancePanel
+          v-if="screen === 6 && s.appearance"
+          :appearance="s.appearance"
+          :theme="art"
+          :wallpaper="wallpaper"
+          :preview="wallpaperSrc"
+          :size="s.size"
+          @select="selectTheme"
+          @update="updateTheme"
+          @reset="resetTheme"
+          @wallpaper="updateWallpaper"
+          @upload="uploadWallpaper"
+          @font-size="s.size = $event"
+        >
+          <label
+            >上传字体<small>{{ s.fontName || "系统默认" }}</small
+            ><input
+              hidden
+              type="file"
+              accept=".woff,.woff2,.ttf,.otf"
+              @change="upload($event, 'font')"
+          /></label>
+          <button
+            @click="
+              resetFont();
+              s.size = 16;
+            "
+          >
+            恢复默认字体
+          </button>
+        </AppearancePanel>
         <Files v-if="screen === 7" :s="s" :busy="busy" />
       </div>
     </div>

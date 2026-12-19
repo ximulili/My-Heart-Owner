@@ -15,6 +15,8 @@ export type Card = {
 export type Side = "me" | "other";
 export type Message = {
   seq: number;
+  actionId?: string;
+  interaction?: import("./interaction.ts").InteractionSnapshot;
   audioId?: string;
   seconds?: number;
   played?: boolean;
@@ -22,6 +24,7 @@ export type Message = {
   eventId?: string;
   kind?: string;
   questionId?: string;
+  quote?: { sender?: string; text: string };
   system?: boolean;
   prompt?: boolean;
   ts: number;
@@ -61,7 +64,11 @@ export const defaults = () => ({
   stickers: { me: [] as string[], other: [] as string[] },
   extras: {} as Record<string, unknown>,
 });
-export type State = ReturnType<typeof defaults> & { questions?: Preferences };
+export type State = ReturnType<typeof defaults> & {
+  questions?: Preferences;
+  appearance?: import("./theme.ts").Appearance;
+  wallpaper?: import("./theme.ts").Wallpaper;
+};
 export const uid = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
     n.toString(16).padStart(2, "0"),

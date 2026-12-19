@@ -1,3 +1,13 @@
+import {
+  defaultLibrary,
+  normalizeStatus,
+  drawStatuses,
+  selectedStatuses,
+  validLibrary,
+  type StatusClock,
+  type LegacyWord,
+} from "./status.ts";
+import { interactionSnapshot } from "./interaction.ts";
 import { pool, range, roll, uid, type State, type Message } from "./model.ts";
 import { preferences, newEntry, ensure, type Entry } from "./questions.ts";
 
@@ -9,16 +19,7 @@ export const sources = [
   "手动测试",
 ];
 export const kinds = ["文字字卡", "表情包", "戳一戳", "互动动作", "反向提问"];
-export const categories = ["心情", "天气", "正在做", "个性签名"];
 export const modes = ["仅关闭声音", "关闭弹窗", "暂停全部主动事件"];
-export const presence = ["在线", "离线", "忙碌中"];
-export const word = (
-  text = "",
-  category = 0,
-  icon = "",
-  color = "#956979",
-) => ({ text, category, icon, color });
-export type Word = ReturnType<typeof word>;
 export const randomItem = <T>(list: T[]) => list[roll(list.length)];
 export const minute = 60000;
 export function settings() {
@@ -68,20 +69,15 @@ export function settings() {
       auto: false,
       chance: 100,
       interval: [15, 45],
-      presence: "在线",
-      randomPresence: true,
-      mine: categories.map((_, i) => word("", i)),
-      words: ["期待", "晴朗", "听音乐", "今天也要好好生活"]
-        .map((v, i) => word(v, i))
-        .concat([word("开心"), word("多云", 1), word("看书", 2)]),
-      seen: [] as string[],
-      edited: false,
+      library: defaultLibrary(),
     },
   };
 }
 export type Plan = ReturnType<typeof settings>;
 export type Rule = Plan["triggers"][number];
 export type Part = {
+  actionId?: string;
+  interaction?: Message["interaction"];
   voice?: { id: string; seconds: number };
   id: string;
   due: number;
@@ -108,40 +104,29 @@ export const ledger = () => ({
   lastId: "",
   queue: [] as Part[],
   statusAt: 0,
-  status: [] as Word[],
-  presence: "",
 });
-export type Clock = ReturnType<typeof ledger> & {
-  dial?: import("./phone.ts").Dial;
-};
-export type Snapshot = { plan?: Plan; clock?: Clock; tone?: string };
-export function migrate(p: Plan, s: State) {
-  const b = p.bar;
-  const fields = ["mood", "weather", "doing", "motto"];
-  const me = s.extras.meStatus as Record<string, string> | undefined;
-  if (!b.edited && me) b.mine = fields.map((key, i) => word(me[key] || "", i));
-  const add = (id: string, w: Word) => {
-    if (!b.seen.includes(id) && w.text.trim() && w.category >= 0) {
-      b.words.push(w);
-      b.seen.push(id);
-    }
+export type Clock = ReturnType<typeof ledger> &
+  StatusClock & {
+    dial?: import("./phone.ts").Dial;
   };
-  for (const item of (s.extras.statusPool ?? []) as {
-    id: string;
-    text: string;
-    type: string;
-  }[])
-    add("s:" + item.id, word(item.text, fields.indexOf(item.type)));
-  for (const t of (s.extras.mottoPool ?? []) as string[])
-    add("m:" + t, word(t, 3));
+export type Snapshot = { plan?: Plan; clock?: Clock; tone?: string };
+export function migrate(p: Plan, s: State, c: Clock = ledger()) {
+  normalizeStatus(p.bar, c, s);
   return p;
 }
 export function refreshStatus(p: Plan, c: Clock) {
-  c.status = categories.map((_, i) => {
-    const a = p.bar.words.filter((w) => w.category === i && w.text.trim());
-    return a.length ? { ...randomItem(a) } : word("", i);
-  });
-  c.presence = p.bar.randomPresence ? randomItem(presence) : p.bar.presence;
+  c.currentStatus = drawStatuses(p.bar.library);
+  c.rotateIndex = 0;
+}
+function prepareRotation(p: Plan, c: Clock, now: number) {
+  const l = p.bar.library;
+  if (
+    l.display !== "rotate" ||
+    selectedStatuses(l, c.currentStatus ?? l.other).length < 2
+  ) {
+    c.rotateAt = 0;
+    c.rotateIndex = 0;
+  } else if (!c.rotateAt) c.rotateAt = now + l.seconds * 1000;
 }
 export const chance = (percent: number) =>
   percent > 0 && (percent === 100 || roll(100) < percent);
@@ -198,6 +183,7 @@ export function prepare(p: Plan, c: Clock, now: number, old?: Plan) {
     )
       arm(p, c, i, now);
   });
+  prepareRotation(p, c, now);
   if (!p.bar.auto) c.statusAt = 0;
   else if (
     !c.statusAt ||
@@ -222,6 +208,7 @@ export function deadline(c: Clock) {
     ...c.schedules.slice(0, 4).map((d) => d.next || Infinity),
     c.queue[0]?.due ?? Infinity,
     c.statusAt || Infinity,
+    c.rotateAt || Infinity,
   );
 }
 function generate(
@@ -290,16 +277,13 @@ function generate(
       );
       if (!a.length) continue;
       const v = randomItem(a);
-      const text = v.text.replace(/\{发起人\}|\{接收人\}/g, (key) => {
-        const who = key === "{发起人}" ? s.other : s.me;
-        return (
-          who.note || who.name || who.nick || (who === s.other ? "白厄" : "我")
-        );
-      });
+      const interaction = interactionSnapshot(v, s, "other", ts);
       items.push({
         ...base,
         system: true,
-        text: [v.icon, text].filter(Boolean).join(" "),
+        text: interaction.text,
+        interaction,
+        actionId: v.id,
       });
     } else {
       const list = prefs.reverse.filter((v) => v.enabled);
@@ -328,6 +312,14 @@ export function advance(
     if (chance(p.bar.chance)) refreshStatus(p, c);
     c.statusAt = now + range(p.bar.interval, minute);
   }
+  if (c.rotateAt && c.rotateAt <= now) {
+    const l = p.bar.library,
+      n = selectedStatuses(l, c.currentStatus ?? l.other).length;
+    c.rotateIndex = n > 1 ? ((c.rotateIndex ?? 0) + 1 + roll(n - 1)) % n : 0;
+    c.rotateAt = n > 1 ? now + l.seconds * 1000 : 0;
+  }
+  prepareRotation(p, c, now);
+
   const paused = quiet(p, now) === modes[2];
   function attempt(i: number, t: number, max: number) {
     const r = p.triggers[i],
@@ -441,11 +433,27 @@ const pair = (a: number[], min = 0, max = 1440, integer = false) =>
   );
 const time = (s: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 const color = (s: string) => /^#[0-9a-f]{6}$/i.test(s);
-const validWord = (w: Word) =>
+const validWord = (w: LegacyWord) =>
   num(w.category, 0, 3) &&
   typeof w.text === "string" &&
   typeof w.icon === "string" &&
   color(w.color);
+function validLegacyBar(bar: unknown) {
+  const v = bar as {
+    mine?: LegacyWord[];
+    words?: LegacyWord[];
+    presence?: string;
+    seen?: string[];
+  };
+  return (
+    Array.isArray(v.mine) &&
+    v.mine.every(validWord) &&
+    Array.isArray(v.words) &&
+    v.words.every(validWord) &&
+    typeof v.presence === "string" &&
+    Array.isArray(v.seen)
+  );
+}
 export function validatePlan(p: Plan) {
   const b = p.bar,
     n = p.notify,
@@ -509,8 +517,6 @@ export function validatePlan(p: Plan) {
       b.show,
       b.expanded,
       b.auto,
-      b.randomPresence,
-      b.edited,
     ].every((v) => typeof v === "boolean"),
   );
   ensure(
@@ -518,12 +524,8 @@ export function validatePlan(p: Plan) {
       num(b.chance) &&
       num(b.opacity) &&
       num(b.size, 11, 22) &&
-      b.mine.length === 4 &&
-      b.mine.every(validWord) &&
-      b.words.every(validWord) &&
-      Array.isArray(b.seen) &&
       color(b.background) &&
-      presence.includes(b.presence),
+      (b.library !== undefined ? validLibrary(b.library) : validLegacyBar(b)),
     "请检查状态栏、刷新时间和概率",
   );
 }
@@ -559,8 +561,13 @@ export function validateSnapshot(x: Snapshot) {
         c.streak,
         c.statusAt,
       ].every(stamp) &&
-      c.status.every(validWord) &&
-      typeof c.presence === "string",
+      (c.status === undefined || c.status.every(validWord)) &&
+      (c.presence === undefined || typeof c.presence === "string") &&
+      (c.currentStatus === undefined ||
+        (Array.isArray(c.currentStatus) &&
+          c.currentStatus.every((v) => typeof v === "string"))) &&
+      (c.rotateAt === undefined || stamp(c.rotateAt)) &&
+      (c.rotateIndex === undefined || stamp(c.rotateIndex)),
   );
   ensure(
     Array.isArray(c.queue) &&

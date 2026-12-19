@@ -11,6 +11,14 @@ import {
 import { ensure } from "./questions.ts";
 export const uses = ["聊天", "主动消息", "通话", "铃声", "未来电台"];
 export const styles = ["微信语音", "iPhone 电话", "视频通话"];
+// Keep the saved style and renderer available for a future phone release.
+const iphoneEnabled = false;
+export const selectableStyles = styles.filter(
+  (style) => iphoneEnabled || style !== styles[1],
+);
+export const effectiveStyle = (style: string) =>
+  selectableStyles.includes(style) ? style : styles[0];
+
 export const modesAudio = [
   "安静陪伴",
   "接通播放",
@@ -124,6 +132,7 @@ export function phoneStep(
     a.end = s.auto ? at + range(s.hang, 1000) : 0;
   }
   function begin(style: string, incoming: boolean, t: number, missed = false) {
+    style = effectiveStyle(style);
     const r = s.rules[Number(style === styles[2])];
     const hush = r.respect ? quiet(p, t) : "";
     if (incoming && (hush === modes[2] || hush === modes[1])) return;

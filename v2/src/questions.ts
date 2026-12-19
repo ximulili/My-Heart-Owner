@@ -47,6 +47,8 @@ export const action = (name = "", id = uid()) => ({
   name,
   text: "{发起人} 轻轻" + name + "了 {接收人}",
   icon: "",
+  category: undefined as string | undefined,
+  parts: undefined as string[] | undefined,
   enabled: true,
   reply: false,
   chance: 100,
@@ -214,6 +216,9 @@ export function checkAction(a: ReturnType<typeof action>) {
     text(a.name) &&
       text(a.text) &&
       typeof a.icon === "string" &&
+      (a.category === undefined || typeof a.category === "string") &&
+      (a.parts === undefined ||
+        (Array.isArray(a.parts) && a.parts.every(text))) &&
       typeof a.enabled === "boolean" &&
       typeof a.reply === "boolean",
     "请填写动作名称和互动文本",

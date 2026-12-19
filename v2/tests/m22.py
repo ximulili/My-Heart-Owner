@@ -54,15 +54,15 @@ with sync_playwright() as w:
  assert '在路上' in p.locator('.heart-strip').inner_text()
  btn('刷新状态')
  p.wait_for_function("document.querySelectorAll('.heart-strip span').length===7")
- first=data(p,'clock')[0]['status']
+ first=data(p,'clock')[0]['currentStatus']
  p.reload();btn('双方状态栏')
- assert data(p,'clock')[0]['status']==first
+ assert data(p,'clock')[0]['currentStatus']==first
  btn('设置');click('双方状态')
  click('默认展开');click('我的状态')
- fill('图标','♡');p.get_by_placeholder('心情').fill('期待')
+ p.locator('.pulse-settings label').filter(has_text='期待').locator('input').check()
  back();click('状态词库');click('批量导入')
- p.get_by_placeholder('每行一个词条').fill('惬意\n雀跃')
- click('加入心情');shot('words');back();shot('status-settings');click('完成')
+ p.get_by_placeholder('每行一个状态').fill('惬意\n雀跃')
+ click('导入到心情');shot('words');back();shot('status-settings');click('完成')
  click('站内通知');p.locator('.pulse-settings input[type=number]').fill('20')
  shot('notifications');click('完成')
  click('主动互动')

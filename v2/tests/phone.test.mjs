@@ -43,3 +43,13 @@ test("离线来电只生成一次未接记录，去电零接听率", () => {
   step(2000, { action: "call", style: styles[0] });
   assert.equal(step(3000)[0].result, "无人接听");
 });
+
+test("旧 iPhone 配置保留，重新拨号使用微信语音", () => {
+  const d = dialDefaults(),
+    s = studioDefaults(),
+    p = settings();
+  s.style = styles[1];
+  phoneStep(d, s, p, Date.now(), "tab", { action: "call", style: s.style });
+  assert.equal(d.current.style, styles[0]);
+  assert.equal(s.style, styles[1]);
+});

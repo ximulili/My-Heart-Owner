@@ -5,7 +5,11 @@ import { Phone, Video, Play, Pause, CheckCheck } from "@lucide/vue";
 import Media from "./Media.vue";
 import type { Message } from "./model";
 const props = defineProps<{ m: Message; avatar: string }>();
-defineEmits<{ profile: []; record: [string]; dial: [string] }>();
+defineEmits<{
+  profile: [event: MouseEvent];
+  record: [string];
+  dial: [string];
+}>();
 async function listen() {
   const m = props.m;
   if ((await play(m.audioId!, "message" + m.seq)) && !m.played) {
@@ -16,8 +20,16 @@ async function listen() {
 </script>
 <template>
   <article :class="m.side">
-    <button @click="$emit('profile')">
-      <Media class="avatar" :id="avatar" :side="m.side" />
+    <button
+      :aria-label="m.side === 'me' ? '我的头像' : '小白头像'"
+      @click="$emit('profile', $event)"
+    >
+      <Media
+        class="avatar"
+        :data-interaction-avatar="m.side"
+        :id="avatar"
+        :side="m.side"
+      />
     </button>
     <div class="body">
       <button
@@ -34,6 +46,12 @@ async function listen() {
         >{{ m.seconds }}″<i v-if="!m.played" aria-label="未播放"></i>
       </button>
       <Media v-else-if="m.media" class="sticker" :id="m.media" />
+      <div v-else-if="typeof m.quote?.text === 'string'" class="bubble">
+        <blockquote class="art-quote">
+          <b v-if="m.quote.sender">{{ m.quote.sender }}</b>{{ m.quote.text }}
+        </blockquote>
+        {{ m.text }}
+      </div>
       <div v-else class="bubble">{{ m.text }}</div>
       <button
         v-if="m.questionId && m.prompt"

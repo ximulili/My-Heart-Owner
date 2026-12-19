@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onBeforeUnmount } from "vue";
+import { ref, onBeforeUnmount, watch } from "vue";
 import { Mic, Play, Pause, Trash2, Send } from "@lucide/vue";
 import { studio, play, playing, silence, recordFile } from "./sound";
 import {
@@ -7,7 +7,10 @@ import {
   microphoneHint,
   microphoneFailure,
 } from "./microphone";
-const emit = defineEmits<{ send: [id: string, seconds: number] }>();
+const emit = defineEmits<{
+  send: [id: string, seconds: number];
+  recording: [value: boolean];
+}>();
 let stream: MediaStream | undefined,
   rec: MediaRecorder | undefined,
   ctx: AudioContext | undefined,
@@ -21,6 +24,7 @@ const phase = ref(""),
   error = ref(""),
   bars = ref<number[]>([]),
   preview = ref<Blob>();
+watch(phase, (v) => emit("recording", v === "录音中"));
 function release() {
   stream?.getTracks().forEach((t) => t.stop());
   stream = undefined;
@@ -136,6 +140,7 @@ function dispose() {
 }
 window.addEventListener("pagehide", dispose);
 onBeforeUnmount(() => {
+  emit("recording", false);
   window.removeEventListener("pagehide", dispose);
   dispose();
 });

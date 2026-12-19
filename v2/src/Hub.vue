@@ -34,11 +34,49 @@ import { uid, type Side, type State } from "./model";
 import { copy } from "./db";
 import { rounds } from "./rounds";
 import type { chat } from "./chat";
+import Media from "./Media.vue";
 import Answer from "./Answer.vue";
 import Manage from "./Manage.vue";
 import Options from "./Options.vue";
 import Wait from "./Wait.vue";
 import "./questions.css";
+import { actionWays } from "./interaction";
+const panelOpen = ref(false),
+  variant = ref(""),
+  showCustom = ref(false);
+function toggleActions() {
+  if (!panelOpen.value) {
+    variant.value = "";
+    showCustom.value = false;
+  }
+  panelOpen.value = !panelOpen.value;
+}
+function selectAction(id: string) {
+  const a = p.value.actions.find((v) => v.id === id);
+  if (a) variant.value = id;
+}
+const selectedAction = computed(() =>
+  p.value.actions.find((a) => a.id === variant.value),
+);
+const availableActions = computed(() =>
+  p.value.actions
+    .filter((a) => a.enabled)
+    .sort((a, b) => {
+      const order = [
+        "built0",
+        "built1",
+        "built4",
+        "built2",
+        "built3",
+        "built7",
+        "built8",
+        "built5",
+      ];
+      const rank = (id: string) =>
+        order.includes(id) ? order.indexOf(id) : order.length;
+      return rank(a.id) - rank(b.id);
+    }),
+);
 const props = defineProps<{
   s: State;
   event: ReturnType<typeof chat>["event"];
@@ -51,8 +89,7 @@ const { prefs: p, records, error, run, locked } = api;
 const page = ref(""),
   q = ref(question(kinds[0])),
   item = ref<Entry>(),
-  inline = ref(false),
-  from = ref<Side>("me");
+  inline = ref(false);
 const query = ref(""),
   favorites = ref(false),
   pending = ref(false),
@@ -91,6 +128,7 @@ const label = (e: Entry) =>
     ? "已跳过"
     : e.answer.join(" · ") || (e.due ? "等待揭晓" : "待回答");
 function close() {
+  panelOpen.value = false;
   inline.value = false;
   page.value = "";
   stack.length = 0;
@@ -124,6 +162,10 @@ function selectSet() {
   q.value.options = copy(group?.options ?? []);
 }
 function open(title: string) {
+  if (title === "互动") {
+    if (!panelOpen.value) toggleActions();
+    return;
+  }
   run(async () => {
     if (title === history) {
       query.value = "";
@@ -141,7 +183,6 @@ function open(title: string) {
         selectSet();
       }
     }
-    from.value = "me";
     push(title);
   });
 }
@@ -211,11 +252,11 @@ function erase(id: string) {
       back();
     });
 }
-function act(id: string) {
+function act(id: string, part?: string) {
   run(async () => {
     const a = p.value.actions.find((v) => v.id === id && v.enabled);
     ensure(a, "请先在互动管理中启用动作");
-    await api.interact(a, page.value === "互动" ? from.value : "me");
+    await api.interact(a, "me", part);
     done();
   });
 }
@@ -228,9 +269,98 @@ function quick() {
   if (p.value.shortcut) act(p.value.shortcut);
 }
 onMounted(() => run(api.resume));
-defineExpose({ page, open, record, quick, poke, inline, close });
+defineExpose({
+  page,
+  open,
+  record,
+  quick,
+  poke,
+  inline,
+  close,
+  toggleActions,
+  panelOpen,
+});
 </script>
 <template>
+  <Teleport to="#interaction-area">
+    <div
+      v-if="panelOpen"
+      class="interaction-overlay"
+      @click.self="panelOpen = false"
+      @keydown.esc="panelOpen = false"
+    >
+      <section
+        class="interaction-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="选择互动动作"
+      >
+        <button
+          class="interaction-close"
+          aria-label="关闭互动面板"
+          @click="panelOpen = false"
+        >
+          ×
+        </button>
+        <Media
+          class="avatar interaction-portrait"
+          side="other"
+          :id="s.other.avatar"
+        />
+        <template v-if="variant">
+          <button @click="variant = ''">‹ 返回动作</button>
+          <div class="q-grid">
+            <button
+              v-for="part in selectedAction ? actionWays(selectedAction) : []"
+              :key="part"
+              @click="act(variant, part)"
+            >
+              {{ part }}
+            </button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="q-grid">
+            <button
+              v-for="a in availableActions.filter(
+                (a) => showCustom || /^built[0-8]$/.test(a.id),
+              )"
+              :key="a.id"
+              @click="selectAction(a.id)"
+            >
+              <span v-if="a.icon">{{ a.icon }}</span><component
+                v-else
+                :is="actionIcons[Number(a.id.slice(5))] ?? Hand"
+              />
+              {{ a.id === "built7" && a.name === "捏一捏" ? "捏脸" : a.name }}
+              <small v-if="a.category">{{ a.category }}</small>
+            </button>
+          </div>
+          <button class="q-link" @click="showCustom = !showCustom">
+            {{ showCustom ? "收起自定义动作" : "更多自定义动作" }}
+            <ChevronRight />
+          </button>
+          <small
+            v-if="
+              showCustom &&
+              !availableActions.some((a) => !/^built[0-8]$/.test(a.id))
+            "
+            >还没有启用的自定义动作</small
+          >
+          <button
+            v-if="showCustom"
+            class="q-link"
+            @click="
+              panelOpen = false;
+              open('互动管理');
+            "
+          >
+            互动管理
+          </button>
+        </template>
+      </section>
+    </div>
+  </Teleport>
   <Teleport to="#answer-area">
     <div class="q-inline" v-if="inline && item" :key="item.id" :inert="locked">
       <Answer :q="item.q" @answer="respond" @later="close" />
@@ -239,7 +369,7 @@ defineExpose({ page, open, record, quick, poke, inline, close });
   <div v-if="page" class="settings q-screen">
     <header>
       <button aria-label="返回" @click="back"><ChevronLeft /></button>{{ page
-      }}<Heart class="logo" />
+      }}<Sparkles class="logo" />
     </header>
     <div class="content" :key="page" :inert="locked">
       <template
@@ -364,31 +494,6 @@ defineExpose({ page, open, record, quick, poke, inline, close });
             待回答<ChevronRight />
           </button>
         </section>
-      </template>
-      <template v-else-if="page === '互动'">
-        <nav>
-          <button
-            v-for="k in ['me', 'other'] as const"
-            :class="{ chosen: from === k }"
-            @click="from = k"
-          >
-            {{ name(k) }} → {{ name(k === "me" ? "other" : "me") }}
-          </button>
-        </nav>
-        <div class="q-grid">
-          <button
-            v-for="v in p.actions.filter((a) => a.enabled)"
-            @click="act(v.id)"
-          >
-            <span v-if="v.icon">{{ v.icon }}</span><component
-              v-else
-              :is="actionIcons[Number(v.id.slice(5))] ?? Hand"
-            />{{ v.name }}
-          </button>
-        </div>
-        <button class="q-link" @click="open('互动管理')">
-          <Settings2 />互动管理
-        </button>
       </template>
       <template v-else-if="page === history">
         <label class="search"

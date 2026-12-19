@@ -1,0 +1,591 @@
+/* Shared appearance tokens. Message surfaces never use a per-row backdrop filter. */
+main[data-theme] {
+  color: var(--art-ink);
+  background: var(--art-bg);
+  --art-muted: color-mix(in srgb, var(--art-ink) 67%, var(--art-bg));
+  --art-line: color-mix(in srgb, var(--art-ink) 12%, transparent);
+  --art-edge: color-mix(in srgb, white 75%, var(--art-bg));
+  --art-shadow: inset 0 1px 0 var(--art-edge), 0 3px 12px #18283a09;
+  --art-soft: color-mix(in srgb, var(--art-accent) 10%, var(--art-surface));
+  --art-button: var(--art-accent);
+  --art-button-text: #fff;
+  --art-panel-radius: 18px;
+  --art-call-base: #253448;
+  --art-horizon: color-mix(in srgb, var(--art-surface) 50%, transparent);
+  --art-wash: color-mix(in srgb, var(--art-accent) 9%, transparent);
+  --rose: var(--art-accent);
+  --line: var(--art-line);
+  --mute: var(--art-muted);
+  --q-paper: var(--art-surface);
+  --q-bg: var(--art-bg);
+  --q-blush: var(--art-soft);
+  --phone-paper: var(--art-surface);
+  --phone-pink: #c94862;
+  --p-card: var(--art-glass);
+  --p-shadow: var(--art-shadow);
+  --art-overflow: clamp(10px, 3vw, 20px);
+}
+main[data-theme="midnight"] {
+  color-scheme: dark;
+  --art-edge: #ffffff2c;
+  --art-button-text: #152034;
+  --art-horizon: #9fc1fc11;
+  --art-wash: #0e101d42;
+  --art-call-base: #252839;
+}
+main[data-theme="corona"] {
+  --art-call-base: #494439;
+}
+main[data-theme="his"] {
+  --art-call-base: #393047;
+}
+main[data-theme="daily"] {
+  --art-horizon: transparent;
+  --art-wash: transparent;
+}
+main[data-theme] .lucide {
+  stroke-width: var(--art-icon);
+}
+main[data-theme] :focus-visible {
+  outline: 2px solid var(--art-accent);
+  outline-offset: 2px;
+}
+main[data-theme] ::placeholder {
+  color: var(--art-muted);
+}
+main[data-motion="false"] * {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+main[data-motion="false"] [data-interaction-avatar] {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  main[data-theme] * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+main[data-theme] .chat {
+  position: relative;
+  isolation: isolate;
+  min-height: 0;
+  background:
+    radial-gradient(ellipse at 22% 24%, var(--art-horizon), transparent 60%),
+    radial-gradient(ellipse at 84% 78%, var(--art-wash), transparent 70%),
+    var(--art-bg);
+}
+.chat-wall {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.chat-wall img {
+  width: 100%;
+  height: 100%;
+  object-fit: var(--art-wall-fit);
+  filter: blur(var(--art-wall-blur));
+}
+.chat-wall::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--art-wall-shade);
+}
+main[data-ornament="sun"] .chat::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  top: 20%;
+  left: 50%;
+  translate: -50% 0;
+  width: min(65vw, 280px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid var(--art-line);
+  background:
+    radial-gradient(
+      circle,
+      transparent 0 27%,
+      var(--art-line) 27.4% 28%,
+      transparent 28.4% 39%,
+      var(--art-line) 39.4% 40%,
+      transparent 40.4%
+    ),
+    repeating-conic-gradient(
+      from 0deg,
+      var(--art-line) 0deg 1deg,
+      transparent 1deg 30deg
+    );
+  mask-image: radial-gradient(
+    circle,
+    transparent 22%,
+    #000 28% 54%,
+    transparent 72%
+  );
+}
+main[data-ornament="line"] .chat header {
+  border-bottom-color: color-mix(in srgb, var(--art-accent) 32%, transparent);
+}
+main[data-theme] .chat > header,
+main[data-theme] .chat > footer,
+main[data-theme] .banners button,
+main[data-theme] .interaction-overlay .interaction-panel {
+  background: var(--art-glass);
+  box-shadow: var(--art-shadow);
+  backdrop-filter: blur(var(--art-blur));
+  border: 1px solid var(--art-edge);
+}
+main[data-theme] .chat > header {
+  padding: 7px 8px;
+  min-height: 58px;
+}
+main[data-nav="floating"] .chat > header {
+  margin: 9px var(--art-overflow) 2px;
+  border-radius: 23px;
+}
+main[data-theme] .chat > header button {
+  min-width: 36px;
+  min-height: 44px;
+}
+main[data-theme] .chat .identity {
+  gap: 8px;
+  min-width: 0;
+}
+main[data-theme] .chat .identity-name {
+  min-width: 0;
+  font-weight: 650;
+}
+main[data-theme] .chat .identity-name small {
+  font-size: 11px;
+}
+main[data-theme] .chat header .avatar {
+  width: 36px;
+  height: 36px;
+}
+main[data-theme] .feed {
+  background: transparent;
+  min-height: 0;
+  padding-inline: var(--art-overflow);
+}
+main[data-theme] .feed article {
+  margin: var(--art-gap) 0;
+  gap: 9px;
+}
+main[data-theme] .feed .avatar {
+  width: var(--art-avatar);
+  height: var(--art-avatar);
+}
+main[data-theme] .chat .avatar {
+  border-radius: var(--art-avatar-radius);
+  box-shadow: var(--art-frame);
+}
+main[data-theme] article.avatar-repeat > button:first-child {
+  visibility: hidden;
+}
+main[data-theme] .bubble,
+main[data-theme] .preview-bubble {
+  color: var(--art-ink);
+  position: relative;
+  background: var(--art-other);
+  border: 1px solid var(--art-bubble-border);
+  box-shadow: var(--art-bubble-shadow);
+  border-radius: var(--art-radius);
+  padding: 9px 13px;
+}
+main[data-theme] .me .bubble,
+main[data-theme] .preview-bubble.me {
+  background: var(--art-me);
+}
+main[data-theme] .other .body {
+  font-family: var(--art-font-other);
+}
+main[data-theme] .me .body {
+  font-family: var(--art-font-me);
+}
+main[data-tail="true"] .feed .bubble::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  left: -4px;
+  width: 7px;
+  height: 7px;
+  rotate: 45deg;
+  background: inherit;
+  border-radius: 1px;
+}
+main[data-tail="true"] .feed .me .bubble::before {
+  right: -4px;
+  left: auto;
+}
+main[data-theme] .feed .sticker {
+  border-radius: var(--art-radius);
+}
+main[data-theme] .feed .stamp {
+  width: max-content;
+  max-width: 100%;
+  margin: 16px auto;
+  font-variant-numeric: tabular-nums;
+}
+main[data-theme] .feed .interaction-message {
+  width: fit-content;
+  max-width: 90%;
+  margin: 12px auto;
+  padding: 4px 10px;
+  border-radius: 16px;
+}
+main[data-theme] :is(.stamp, .interaction-message, .feed .me small) {
+  color: var(--art-muted);
+  background: color-mix(in srgb, var(--art-surface) 76%, transparent);
+  border-radius: 10px;
+}
+main[data-theme] .feed .me small {
+  width: fit-content;
+  margin-left: auto;
+  padding: 0 5px;
+}
+main[data-theme] .q-open {
+  border-radius: 10px;
+  background: var(--art-soft);
+  padding-inline: 10px;
+}
+main[data-theme] .chat > footer {
+  flex: 0 0 auto;
+  padding: 5px max(5px, env(safe-area-inset-right));
+  gap: 2px;
+}
+main[data-theme] .chat footer :is(textarea, .hold, .listen) {
+  background: var(--art-soft);
+  color: var(--art-ink);
+}
+main[data-theme] .chat footer textarea {
+  padding: 10px;
+  line-height: 22px;
+  min-height: 42px;
+}
+main[data-theme] .chat footer > button {
+  min-width: 34px;
+  padding: 0 4px;
+}
+main[data-theme] .chat footer > button svg {
+  width: 20px;
+}
+main[data-composer="capsule"] .chat > footer {
+  border-radius: 28px;
+  margin: 4px var(--art-overflow) 9px;
+}
+main[data-composer="stacked"] .chat > footer {
+  flex-wrap: wrap;
+  justify-content: space-around;
+  padding: 5px 10px;
+}
+main[data-composer="stacked"] .chat > footer :is(textarea, .voice-input) {
+  order: -1;
+  flex: 0 0 100%;
+  margin-bottom: 2px;
+}
+main[data-theme] .chat :is(.q-grid, .stickers) {
+  color: var(--art-ink);
+  background: var(--art-glass);
+}
+main[data-theme] .chat :is(.q-grid, .stickers) {
+  border-top: 1px solid var(--art-line);
+}
+main[data-theme] .sun {
+  color: var(--art-accent);
+}
+main[data-theme] .sun svg {
+  fill: var(--art-soft);
+}
+main[data-theme] :is(.settings, .q-screen) {
+  background: var(--art-bg);
+}
+main[data-theme] .settings header {
+  background: var(--art-glass);
+  border-color: var(--art-line);
+}
+main[data-theme] .settings .content {
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+}
+main[data-theme] :is(section, dialog, nav button, .search, .notice, .error) {
+  background: var(--art-surface);
+  color: var(--art-ink);
+}
+main[data-theme] :is(section, dialog) {
+  box-shadow: none;
+}
+main[data-theme] .settings section {
+  border: 1px solid var(--art-line);
+  border-radius: var(--art-panel-radius);
+}
+main[data-theme] .settings .menu {
+  border-radius: 0;
+  border-top: 0;
+}
+main[data-theme] .settings .menu.first {
+  border-top: 1px solid var(--art-line);
+  border-radius: 18px 18px 0 0;
+}
+main[data-theme] .settings .menu.last {
+  border-radius: 0 0 18px 18px;
+}
+main[data-theme] .settings .logo {
+  stroke: var(--art-accent);
+  fill: none;
+}
+main[data-theme]
+  :is(
+    .menu .badge,
+    .badge,
+    .audio-empty-icon,
+    .interaction-panel .q-grid button,
+    .chosen
+  ) {
+  background: var(--art-soft);
+  color: var(--art-accent);
+}
+main[data-theme] :is(.send, .primary, .unread, .unread-float) {
+  background: var(--art-button);
+  color: var(--art-button-text);
+}
+main[data-theme]
+  :is(
+    input[type="number"],
+    dialog textarea,
+    dialog input:not([type]),
+    .manual-sound select
+  ) {
+  background: var(--art-soft);
+  color: var(--art-ink);
+}
+main[data-theme] input {
+  accent-color: var(--art-accent);
+}
+main[data-theme] input[type="checkbox"] {
+  background: var(--art-line);
+}
+main[data-theme] input[type="checkbox"]:checked {
+  background: var(--art-accent);
+}
+main[data-theme] .call:not(.ios) {
+  background:
+    radial-gradient(ellipse at 49% 25%, #adcaec34, transparent 45%),
+    var(--art-call-base);
+}
+main[data-theme] .call-id h2 {
+  letter-spacing: 0.04em;
+  font-weight: 550;
+}
+main[data-theme] .call-id div {
+  font-variant-numeric: tabular-nums;
+}
+main[data-theme] .call-buttons span {
+  border: 1px solid #ffffff40;
+  box-shadow: inset 0 1px 0 #ffffff38;
+}
+main[data-theme] .float-call {
+  background: var(--art-glass);
+  border: 1px solid var(--art-edge);
+  backdrop-filter: blur(var(--art-blur));
+  box-shadow: var(--art-shadow);
+}
+.art-preview {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  min-height: 156px;
+  padding: 14px;
+  border: 1px solid var(--art-edge);
+  border-radius: 22px;
+  margin: 10px 0 20px;
+  background:
+    radial-gradient(ellipse at 15% 20%, var(--art-horizon), transparent 72%),
+    var(--art-bg);
+  box-shadow: var(--art-shadow);
+}
+.art-preview .wall-image {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: var(--art-wall-fit);
+  filter: blur(var(--art-wall-blur));
+}
+.art-preview:has(.wall-image)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--art-wall-shade);
+}
+.preview-caption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--art-accent);
+  font-size: 12px;
+}
+.preview-caption small {
+  margin-left: auto;
+}
+.preview-bubble {
+  width: fit-content;
+  max-width: 90%;
+  margin-top: 10px;
+  font-size: var(--size);
+  line-height: 1.45;
+  font-family: var(--art-font-other);
+}
+.preview-bubble.me {
+  margin-left: auto;
+  font-family: var(--art-font-me);
+}
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.theme-grid button {
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 4px 8px;
+  border: 1px solid var(--art-line);
+  border-radius: 13px;
+  background: var(--art-surface);
+  font-size: 11px;
+}
+.theme-grid button[aria-pressed="true"] {
+  border-color: var(--art-accent);
+  color: var(--art-accent);
+}
+.theme-swatch {
+  position: relative;
+  width: 100%;
+  height: 40px;
+  border-radius: 8px;
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  padding: 6px;
+}
+.theme-swatch i {
+  margin: 0;
+  border-radius: 5px;
+  width: 45%;
+  height: 8px;
+  box-shadow: 0 0 0 1px #808b9b2b;
+}
+.theme-swatch i:nth-child(2) {
+  justify-self: end;
+}
+.theme-swatch svg {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+}
+.art-details {
+  background: var(--art-surface);
+  border: 1px solid var(--art-line);
+  border-radius: var(--art-panel-radius);
+  padding: 0 12px;
+  margin: 8px 0;
+}
+.art-details summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 48px;
+  font-weight: 600;
+}
+.art-details summary::-webkit-details-marker {
+  display: none;
+}
+.art-details[open] summary svg {
+  rotate: 180deg;
+}
+.art-details > :not(summary) {
+  border-top: 1px solid var(--art-line);
+}
+.art-details label {
+  min-height: 44px;
+}
+.art-details .saved-theme {
+  display: flex;
+  justify-content: space-between;
+}
+.art-reset {
+  margin: 12px auto;
+  color: var(--art-accent);
+}
+@media (max-width: 360px) {
+  main[data-theme] .chat > header {
+    padding-inline: 4px;
+  }
+  main[data-theme] .chat > header button {
+    min-width: 33px;
+  }
+  main[data-theme] .chat .identity {
+    gap: 4px;
+  }
+}
+
+.art-quote {
+  margin: 0 0 7px;
+  padding: 6px 9px;
+  border-inline-start: 2px solid var(--art-accent);
+  border-radius: 7px;
+  background: var(--art-soft);
+  font-size: 0.86em;
+}
+.art-quote b {
+  display: block;
+  font-weight: 600;
+}
+.preview-composer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 12px;
+  padding: 5px 10px;
+  border: 1px solid var(--art-edge);
+  background: var(--art-glass);
+  color: var(--art-muted);
+  font-size: 12px;
+}
+.preview-composer span:first-child {
+  margin-right: auto;
+}
+[data-preview-composer="capsule"] .preview-composer {
+  border-radius: 18px;
+}
+[data-preview-composer="stacked"] .preview-composer {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-radius: 10px;
+}
+[data-preview-composer="stacked"] .preview-composer span:first-child {
+  flex-basis: 100%;
+  border-bottom: 1px solid var(--art-line);
+  padding-bottom: 4px;
+}
+[data-preview-nav="floating"] .preview-caption {
+  border-radius: 20px;
+  padding: 4px 8px;
+  background: var(--art-glass);
+}
+
+main[data-plain="true"] .chat {
+  background: var(--art-bg);
+}
+main[data-plain="true"] .chat::before {
+  display: none;
+}

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { RefreshCw, Pencil } from "@lucide/vue";
+import { Pencil } from "@lucide/vue";
 import type { Plan, Clock } from "./pulse";
 import type { State, Side } from "./model";
+import { selectedStatuses } from "./status";
 import Media from "./Media.vue";
 defineProps<{
   bar: Plan["bar"];
@@ -9,7 +10,10 @@ defineProps<{
   s: State;
   name: (k: Side) => string;
 }>();
-defineEmits<{ edit: []; refresh: [] }>();
+defineEmits<{
+  edit: [];
+  avatar: [payload: [Side, MouseEvent]];
+}>();
 const sides: Side[] = ["other", "me"];
 </script>
 <template>
@@ -25,30 +29,48 @@ const sides: Side[] = ["other", "me"];
     }"
   >
     <div v-for="side in sides">
-      <Media :side="side" :id="s[side].avatar" class="avatar" />
+      <button
+        class="strip-avatar-button"
+        :aria-label="side === 'me' ? '我的头像' : '小白头像'"
+        @click="$emit('avatar', [side, $event])"
+      >
+        <Media
+          :data-interaction-avatar="side"
+          :side="side"
+          :id="s[side].avatar"
+          class="avatar"
+        />
+      </button>
       <div class="strip-scroll">
         <b>{{ name(side) }}</b>
         <span
-          v-for="w in (side === 'me' ? bar.mine : clock.status).filter(
-            (v) => v.text,
+          v-for="w in selectedStatuses(
+            bar.library,
+            side === 'me'
+              ? bar.library.mine
+              : (clock.currentStatus ?? bar.library.other),
           )"
+          :key="w.id"
           :style="{ color: w.color }"
           >{{ w.icon }}{{ w.text }}</span
         >
-        <small v-if="side === 'other' && !clock.status.length"
-          >点右侧刷新状态</small
-        >
-        <small v-if="side === 'me' && !bar.mine.some((v) => v.text)"
-          >写下此刻的状态</small
+        <small
+          v-if="
+            !selectedStatuses(
+              bar.library,
+              side === 'me'
+                ? bar.library.mine
+                : (clock.currentStatus ?? bar.library.other),
+            ).length
+          "
+          >未设置状态</small
         >
       </div>
       <button
-        v-if="side === 'other'"
-        aria-label="刷新状态"
-        @click="$emit('refresh')"
+        v-if="side === 'me'"
+        aria-label="编辑我的状态"
+        @click="$emit('edit')"
       >
-        <RefreshCw /></button
-      ><button v-else aria-label="编辑我的状态" @click="$emit('edit')">
         <Pencil />
       </button>
     </div>

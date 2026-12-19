@@ -585,3 +585,25 @@ canvas {
     max-height: 25dvh;
   }
 }
+
+/* Contact name and status remain separate touch and keyboard targets. */
+.chat .identity-labels {
+  min-width: 0;
+}
+main[data-theme] .chat header .identity-name,
+main[data-theme] .chat header .identity-status {
+  display: block;
+  min-height: 0;
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px 0;
+  text-align: left;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+main[data-theme] .chat header .identity-status {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--mute);
+}

@@ -21,7 +21,14 @@ import SpanFields from "./SpanFields.vue";
 import { db, copy } from "./db";
 import { uid } from "./model";
 import { studio, eligible, storeStudio } from "./sound";
-import { styles, modesAudio, duration, type Log } from "./phone";
+import {
+  styles,
+  selectableStyles,
+  effectiveStyle,
+  modesAudio,
+  duration,
+  type Log,
+} from "./phone";
 import { runEvents } from "./events";
 const props = defineProps<{ title: string; name: string; avatar: string }>();
 const emit = defineEmits<{
@@ -33,6 +40,10 @@ const sub = ref(""),
   busy = ref(false),
   error = ref("");
 const p = ref(copy(studio.value));
+const currentStyle = computed({
+  get: () => effectiveStyle(p.value.style),
+  set: (value) => (p.value.style = value),
+});
 const menu = [
   "语音设置",
   "通话设置",
@@ -128,11 +139,13 @@ async function save(test = false) {
         <div class="caller">
           <Media class="avatar" side="other" :id="avatar" />
           <h2>{{ name }}</h2>
-          <small>模拟通话</small>
+          <small>通话</small>
         </div>
         <div class="q-grid dial-grid">
-          <button v-for="(v, i) in styles" @click="emit('dial', v, false)">
-            <component :is="[Phone, Smartphone, Video][i]" />{{ v }}
+          <button v-for="v in selectableStyles" @click="emit('dial', v, false)">
+            <component :is="[Phone, Smartphone, Video][styles.indexOf(v)]" />{{
+              v
+            }}
           </button>
         </div>
         <section>
@@ -189,8 +202,8 @@ async function save(test = false) {
       <template v-else-if="page === '通话设置'">
         <section>
           <label
-            >默认通话样式<select v-model="p.style">
-              <option v-for="v in styles">{{ v }}</option>
+            >默认通话样式<select v-model="currentStyle">
+              <option v-for="v in selectableStyles">{{ v }}</option>
             </select></label
           >
           <label
@@ -235,9 +248,7 @@ async function save(test = false) {
             >遵守勿扰模式<input type="checkbox" v-model="r.respect"
           /></label>
         </section>
-        <button class="primary q-submit" @click="save(true)">
-          模拟来电测试
-        </button>
+        <button class="primary q-submit" @click="save(true)">来电测试</button>
       </template>
       <template v-else-if="page === '通话声音'">
         <h4>通话期间</h4>

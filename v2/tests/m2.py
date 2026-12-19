@@ -105,14 +105,14 @@ with sync_playwright() as w:
  click('收藏');assert l('.q-summary').count()==1
  click('全部');shot('history')
  btn('返回');btn('返回')
- tool('戳一戳');waitchat()
+ l('.identity-avatar').click();click('戳一戳');click('戳戳脸颊');waitchat()
  assert '戳了戳' in l('.q-system').last.inner_text()
- tool('互动');click('白厄 → 我');shot('actions');click('挥挥手');waitchat()
- assert '白厄 挥挥手 我' in l('.q-system').last.inner_text()
+ l('.identity-avatar').click();assert '→' not in l('.interaction-panel').inner_text();click('更多自定义动作');shot('actions');click('挥挥手');click('挥挥手');waitchat()
+ assert '我挥挥手白厄。' in l('.q-system').last.inner_text()
  settings('快捷互动设置');click('抱抱');btn('返回')
- l('.identity').dblclick();p.wait_for_timeout(400)
+ l('.identity-avatar').dblclick();p.wait_for_timeout(400)
  assert '抱了抱' in l('.q-system').last.inner_text()
- l('.identity').click();p.wait_for_selector('.portrait');btn('返回');btn('返回')
+ l('.identity-name').click();p.wait_for_selector('.portrait');btn('返回');btn('返回')
  print('reverse, notes, favorites, interactions and shortcuts OK')
  data=dump()
  assert len(data['entries'])==5 and data['state']['questions']['shortcut']=='built2'
@@ -143,8 +143,8 @@ with sync_playwright() as w:
  click('保存');click('打招呼');click('取消')
  btn('返回');btn('返回')
  count=l('.bubble').count()
- tool('互动');click('打招呼');bubbles(count+1)
- assert l('.q-system').last.inner_text()=='我 向 白厄 挥手'
+ l('.identity-avatar').click();click('更多自定义动作');click('打招呼');click('打招呼');bubbles(count+1)
+ assert l('.q-system').last.inner_text()=='我向白厄挥手。'
  settings('提问设置');click('新建答案组');fill('输入名称','测试组')
  fill('选项 1','A');fill('选项 2','B');click('恢复等概率');click('保存')
  click('测试组')

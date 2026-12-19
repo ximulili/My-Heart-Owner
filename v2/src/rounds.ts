@@ -1,3 +1,4 @@
+import { interactionSnapshot } from "./interaction";
 import { ref } from "vue";
 import { db, copy, save } from "./db";
 import {
@@ -150,18 +151,14 @@ export function rounds(h: Hooks) {
     timers.delete(id);
     records.value = records.value.filter((e) => e.id !== id);
   }
-  async function interact(a: ReturnType<typeof action>, from: Side) {
+  async function interact(
+    a: ReturnType<typeof action>,
+    from: Side,
+    part?: string,
+  ) {
     ensure(a.enabled, "此动作已停用");
-    const to = from === "me" ? "other" : "me";
-    const text = a.text.replace(/\{发起人\}|\{接收人\}/g, (key) =>
-      h.name(key === "{发起人}" ? from : to),
-    );
-    await h.event(
-      from,
-      [a.icon, text].filter(Boolean).join(" "),
-      undefined,
-      true,
-    );
+    const snapshot = interactionSnapshot(a, h.s, from, Date.now(), part);
+    await h.event(from, snapshot.text, undefined, true, false, snapshot);
     if (a.reply && roll(100) < a.chance) h.reply(a.wait);
   }
   async function run(job: () => Promise<void>) {

@@ -1,3 +1,4 @@
+import { validAppearance, validWallpaper } from "./theme.ts";
 import { decode, type Restore } from "./blobs.ts";
 import { validateSnapshot, type Snapshot } from "./pulse.ts";
 import { checkEntries, checkPrefs, type Entry } from "./questions.ts";
@@ -16,6 +17,8 @@ const list = (v: unknown): any[] => {
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 export function validate(s: State) {
+  if (s.appearance !== undefined) check(validAppearance(s.appearance));
+  if (s.wallpaper !== undefined) check(validWallpaper(s.wallpaper));
   if (s.questions !== undefined) checkPrefs(s.questions);
   const d = defaults();
   for (const k of Object.keys(d) as (keyof typeof d)[])
@@ -138,6 +141,7 @@ export async function preview(raw: string, current: State) {
     }
     for (const id of [
       s.font,
+      s.wallpaper?.id,
       s.me.avatar,
       s.other.avatar,
       ...s.stickers.me,

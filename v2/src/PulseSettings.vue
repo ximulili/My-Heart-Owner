@@ -1,11 +1,5 @@
 <script setup lang="ts">
-import {
-  ChevronLeft,
-  ChevronRight,
-  Play,
-  Volume2,
-  RefreshCw,
-} from "@lucide/vue";
+import { ChevronLeft, ChevronRight, Play, Volume2 } from "@lucide/vue";
 import { ref, computed } from "vue";
 import { copy, db } from "./db";
 import type { State } from "./model";
@@ -13,7 +7,6 @@ import {
   sources,
   kinds,
   modes,
-  presence,
   validatePlan,
   type Plan,
   type Clock,
@@ -41,9 +34,20 @@ const rule = computed(() => trigger.value || kind.value);
 const bar = computed(() => p.value.bar),
   n = computed(() => p.value.notify),
   q = computed(() => p.value.quiet);
+const library = computed(() => bar.value.library);
+const available = computed(() =>
+  library.value.items.filter((v) => v.enabled && v.text.trim()),
+);
+function selectMyStatus(id: string, checked: boolean) {
+  const l = library.value;
+  l.mine = checked
+    ? [...new Set([...l.mine, id])]
+    : l.mine.filter((value) => value !== id);
+  l.edited = true;
+}
 let sound: string | undefined,
   lastTest = 0;
-async function save(mode: "done" | "test" | "refresh" | "back") {
+async function save(mode: "done" | "test" | "back") {
   if (locked.value) return;
   if (mode === "test") {
     if (Date.now() - lastTest < 500) return;
@@ -51,7 +55,6 @@ async function save(mode: "done" | "test" | "refresh" | "back") {
   }
   error.value = info.value = "";
   try {
-    if (page.value === "我的状态") bar.value.edited = true;
     validatePlan(p.value);
     if (mode === "back" && sub.value) {
       sub.value = "";
@@ -68,9 +71,6 @@ async function save(mode: "done" | "test" | "refresh" | "back") {
         p.value.quiet.manual
       )
         info.value = result;
-    } else if (mode === "refresh") {
-      await runEvents("refresh");
-      info.value = "状态已更新";
     } else emit("exit");
   } catch (e) {
     error.value = String(e);
@@ -297,28 +297,52 @@ async function testSound() {
           <button @click="go('我的状态')">我的状态<ChevronRight /></button
           ><button @click="go('状态词库')">状态词库<ChevronRight /></button>
           <label
-            >模拟在线状态<select v-model="bar.presence">
-              <option v-for="t in presence">{{ t }}</option>
+            >顶部显示<select v-model="library.display">
+              <option value="single">一个状态</option>
+              <option value="multiple">多个状态</option>
+              <option value="rotate">随机轮换</option>
             </select></label
           >
-          <label
-            >随机切换在线状态<input
-              type="checkbox"
-              v-model="bar.randomPresence"
+          <label v-if="library.display === 'rotate'"
+            >轮换秒数<input
+              v-model.number="library.seconds"
+              type="number"
+              min="2"
+              max="120"
           /></label>
         </section>
-        <h4>随机刷新</h4>
+        <h4>白厄 · 随机刷新</h4>
         <section>
           <label>自动刷新<input type="checkbox" v-model="bar.auto" /></label>
           <SpanFields :pair="bar.interval" label="刷新间隔（分）" />
           <label
             >刷新概率 %<input type="number" v-model.number="bar.chance"
           /></label>
-          <button @click="save('refresh')"><RefreshCw />立即刷新</button>
+          <label
+            >每次抽取个数<input
+              v-model.number="library.count"
+              type="number"
+              min="1"
+              max="20"
+          /></label>
+          <label
+            >从全部分类抽取<input
+              :checked="library.scope === null"
+              @change="
+                library.scope =
+                  library.scope === null ? [...library.groups] : null
+              "
+              type="checkbox"
+          /></label>
+          <template v-if="library.scope !== null">
+            <label v-for="group in library.groups" :key="group"
+              >{{ group
+              }}<input type="checkbox" :value="group" v-model="library.scope"
+            /></label>
+          </template>
         </section>
         <h4>顶部状态栏</h4>
         <section>
-          <label>显示状态栏<input type="checkbox" v-model="bar.show" /></label>
           <label
             >默认展开<input type="checkbox" v-model="bar.expanded"
           /></label>
@@ -336,7 +360,30 @@ async function testSound() {
           /></label>
         </section>
       </template>
-      <StatusEditor v-else :mine="page === '我的状态'" :bar="bar" />
+      <StatusEditor v-else-if="page === '状态词库'" :library="library" />
+      <template v-else-if="page === '我的状态'">
+        <h4>手动选择当前状态</h4>
+        <section v-if="available.length">
+          <label v-for="v in available" :key="v.id">
+            <span :style="{ color: v.color }"
+              >{{ v.icon }} {{ v.text }} <small>{{ v.group }}</small></span
+            >
+            <input
+              type="checkbox"
+              :checked="library.mine.includes(v.id)"
+              @change="
+                selectMyStatus(
+                  v.id,
+                  ($event.target as HTMLInputElement).checked,
+                )
+              "
+            />
+          </label>
+        </section>
+        <button class="q-link" @click="go('状态词库')">
+          编辑状态素材<ChevronRight />
+        </button>
+      </template>
       <button v-if="error || info" class="error" @click="info = error = ''">
         {{ error || info }}
       </button>

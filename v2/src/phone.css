@@ -125,6 +125,9 @@ footer.speaking > button:is(.send, .sun) {
   height: 80px;
 }
 .phone-book .dial-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 260px;
+  margin-inline: auto;
   padding: 18px 0;
 }
 .phone-book .upload {
@@ -427,4 +430,15 @@ footer.speaking > button:is(.send, .sun) {
 .call.video .pip {
   right: max(12px, env(safe-area-inset-right));
   top: max(76px, calc(env(safe-area-inset-top) + 60px));
+}
+
+.float-call,
+.call .pip {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.float-call:active,
+.call .pip:active {
+  cursor: grabbing;
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { bodyParts } from "./interaction";
 import { computed, ref } from "vue";
 import { ChevronRight, Plus, Search, Trash2, Check } from "@lucide/vue";
 import {
@@ -41,9 +42,12 @@ const visible = computed(() =>
 );
 const actions = props.page === "互动管理",
   library = props.page === "反向提问库";
+const partDraft = ref("");
 function edit(item?: typeof a.value | typeof r.value | typeof t.value) {
   if (actions) {
     a.value = item ? copy(item as typeof a.value) : action();
+    partDraft.value =
+      a.value.parts?.join("\n") ?? bodyParts[a.value.id]?.join("\n") ?? "";
     editor.value = "动作";
   } else if (library) {
     r.value = item ? copy(item as typeof r.value) : reverse();
@@ -65,7 +69,17 @@ function save(del = false) {
   props.api.run(async () => {
     await props.api.configure((p) => {
       if (actions) {
-        upsert(p.actions, a.value, del);
+        upsert(
+          p.actions,
+          {
+            ...a.value,
+            parts: partDraft.value
+              .split(/\r?\n/)
+              .map((v) => v.trim())
+              .filter(Boolean),
+          },
+          del,
+        );
         if ((del || !a.value.enabled) && p.shortcut === a.value.id)
           p.shortcut = "";
       } else if (library) {
@@ -110,10 +124,17 @@ function shortcut(id: string) {
       <section>
         <label>名称<input v-model="a.name" placeholder="动作名称" /></label>
         <label>图标<input v-model="a.icon" placeholder="文字或符号" /></label>
+        <label
+          >分类<input v-model="a.category" placeholder="例如：轻互动"
+        /></label>
+        <textarea
+          v-model="partDraft"
+          placeholder="每行一个部位，或填写：方式 | 部位 | 描述模板"
+        ></textarea>
         <textarea v-model="a.text" placeholder="互动文本"></textarea>
         <div class="q-row">
           <button
-            v-for="word in ['{发起人}', '{接收人}']"
+            v-for="word in ['{发起人}', '{接收人}', '{部位}']"
             @click="a.text += word"
           >
             ＋ {{ word }}

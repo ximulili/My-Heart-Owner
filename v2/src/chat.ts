@@ -15,7 +15,11 @@ import {
 } from "./model";
 const delay = (n: number) =>
   n ? new Promise<void>((ok) => setTimeout(ok, n)) : Promise.resolve();
-export function chat(s: Ref<State>, feed: Ref<HTMLElement | undefined>) {
+export function chat(
+  s: Ref<State>,
+  feed: Ref<HTMLElement | undefined>,
+  onDisplay?: (m: Message) => void,
+) {
   const rows = ref<Message[]>([]),
     typing = ref(false),
     more = ref(true),
@@ -97,6 +101,7 @@ export function chat(s: Ref<State>, feed: Ref<HTMLElement | undefined>) {
     return rows.value.at(-1)!;
   }
   function display(m: Message) {
+    onDisplay?.(m);
     // Normal sends append in O(1). Only a slow event commit can arrive out of order.
     if ((rows.value.at(-1)?.seq ?? 0) < m.seq) rows.value.push(m);
     else
@@ -115,16 +120,19 @@ export function chat(s: Ref<State>, feed: Ref<HTMLElement | undefined>) {
     entry?: Entry,
     system = false,
     prompt = false,
+    interaction?: Message["interaction"],
   ) {
     const m: Message = {
       seq: ++seq,
-      ts: Date.now(),
+      ts: interaction?.ts ?? Date.now(),
       side,
       text,
       media: "",
       read: true,
       ids: [],
       system,
+      actionId: interaction?.actionId,
+      interaction,
       prompt,
       questionId: entry?.id,
     };

@@ -16,7 +16,7 @@ import {
 } from "@lucide/vue";
 import type { State } from "./model";
 import { range } from "./model";
-import { duration, styles, type Session } from "./phone";
+import { duration, effectiveStyle, styles, type Session } from "./phone";
 import { db } from "./db";
 import { eligible, studio as p, play, silence } from "./sound";
 import { owner, runEvents } from "./events";
@@ -31,7 +31,7 @@ const now = ref(Date.now()),
   error = ref(""),
   manual = ref("");
 const video = computed(() => props.a.style === styles[2]),
-  ios = computed(() => props.a.style === styles[1]);
+  ios = computed(() => effectiveStyle(props.a.style) === styles[1]);
 const elapsed = computed(() =>
   duration(Math.max(0, now.value - props.a.connected) / 1000),
 );
@@ -57,37 +57,39 @@ let stopped = false,
 const pos = ref<{ left: number; top: number }>(),
   float = ref({ left: Math.max(0, innerWidth - 214), top: 80 });
 function drag(e: PointerEvent, floating = false) {
+  if (!e.isPrimary || e.button !== 0 || (e.target as Element).closest("button"))
+    return;
   const element = e.currentTarget as HTMLElement;
   const target = floating ? float : pos;
-  const bounds = element.parentElement!.getBoundingClientRect();
+  const container = element.parentElement!;
   const rect = element.getBoundingClientRect();
-  const x = floating
-    ? e.clientX - float.value.left
-    : e.clientX - rect.left + bounds.left;
-  const y = floating
-    ? e.clientY - float.value.top
-    : e.clientY - rect.top + bounds.top;
+  const offsetX = e.clientX - rect.left;
+  const offsetY = e.clientY - rect.top;
   element.setPointerCapture(e.pointerId);
-  element.onpointermove = (m) => {
+  element.onpointermove = (move) => {
+    if (move.pointerId !== e.pointerId) return;
+    const bounds = container.getBoundingClientRect();
     target.value = {
       left: Math.max(
         0,
         Math.min(
-          innerWidth - (floating ? 204 : element.offsetWidth),
-          m.clientX - x,
+          bounds.width - rect.width,
+          move.clientX - bounds.left - offsetX,
         ),
       ),
       top: Math.max(
         0,
         Math.min(
-          (visualViewport?.height || innerHeight) -
-            (floating ? 64 : element.offsetHeight),
-          m.clientY - y,
+          bounds.height - rect.height,
+          move.clientY - bounds.top - offsetY,
         ),
       ),
     };
   };
-  element.onlostpointercapture = () => (element.onpointermove = null);
+  element.onlostpointercapture = () => {
+    element.onpointermove = null;
+    element.onlostpointercapture = null;
+  };
 }
 function stop(stream?: MediaStream) {
   stream?.getTracks().forEach((t) => t.stop());
@@ -130,9 +132,7 @@ async function device(cam: boolean, flip = false) {
     }
     holder.value = stream;
   } catch {
-    error.value = cam
-      ? "摄像头不可用，已切回头像"
-      : "麦克风不可用，可继续模拟通话";
+    error.value = cam ? "摄像头不可用，已切回头像" : "麦克风不可用，可继续通话";
   }
 }
 async function command(action: "stop" | "answer") {
@@ -233,9 +233,10 @@ onBeforeUnmount(() => {
   <div
     v-if="mini"
     class="float-call"
+    @pointerdown="drag($event, true)"
     :style="{ left: float.left + 'px', top: float.top + 'px' }"
   >
-    <div class="grip" @pointerdown="drag($event, true)">
+    <div class="grip">
       <GripVertical /><Media class="avatar" side="other" :id="s.other.avatar" />
     </div>
     <button aria-label="返回通话" @click="mini = false">
@@ -301,7 +302,7 @@ onBeforeUnmount(() => {
     </template>
     <div class="call-top">
       <button aria-label="最小化" @click="mini = true"><Minimize2 /></button
-      ><span>模拟通话</span><span></span>
+      ><span>通话</span><span></span>
     </div>
     <div class="call-id">
       <Media v-if="!video" class="avatar" :id="s.other.avatar" side="other" />
